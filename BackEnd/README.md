@@ -216,7 +216,7 @@ Todas as rotas começam com `/api`. Rotas marcadas como **Token** exigem o cabe�
   "recebidas": 33,
   "clientes": [
     {
-      "codigoCliente": "CTI001",
+      "codigoCliente": "PIQ001",
       "nomeCliente": "Metalúrgica Horizonte",
       "consultor": "ANA SOUZA",
       "segmento": "IND.",
@@ -357,9 +357,9 @@ O DTO enxerga uma linha por vez; o service enxerga a lista toda:
 |---|---|
 | Lista vazia ou com mais de 5000 clientes | `400` |
 | Código de cliente repetido (sem diferenciar maiúsculas) | `400` listando **todos** os códigos repetidos de uma vez |
-| Código | `cti001` → `CTI001` |
+| Código | `piq001` → `PIQ001` |
 | Consultor | `ANA SOUZA` / `ana  souza` → `Ana Souza` |
-| Segmento fora da lista oficial | `400` listando **todos** os segmentos desconhecidos e os códigos em que apareceram: `Segmento nao reconhecido: 'Agro' (CTI031). Use Indústria, Comércio, Serviços, Saúde, Educação ou Tecnologia.` |
+| Segmento fora da lista oficial | `400` listando **todos** os segmentos desconhecidos e os códigos em que apareceram: `Segmento nao reconhecido: 'Agro' (PIQ031). Use Indústria, Comércio, Serviços, Saúde, Educação ou Tecnologia.` |
 | Segmento | sem acento e sem pontuação, procura no mapa: `IND.`, `Industria`, `Industrial` → `Indústria`; `COM` → `Comércio`; `serv`, `Servico` → `Serviços`; `EDU` → `Educação`; `TI`, `tec` → `Tecnologia` (mesma lista do front e do Python) |
 | Serviços | `Internet Dedicada ; Firewall;` → `Internet Dedicada;Firewall` |
 | Nível e UF | maiúsculas |
@@ -393,7 +393,7 @@ POST {ETL_URL}
 Content-Type: application/json
 X-ETL-Key: {ETL_KEY}
 
-{ "loteId": 12, "recebidas": 33, "linhas": [ { "codigo_cliente": "CTI001", ... } ] }
+{ "loteId": 12, "recebidas": 33, "linhas": [ { "codigo_cliente": "PIQ001", ... } ] }
 ```
 
 - O cabeçalho `X-ETL-Key` só é enviado se `ETL_KEY` estiver preenchida; ele precisa ser igual ao `ETL_API_KEY` do Python.
@@ -501,10 +501,10 @@ API=http://localhost:8080/api
 
 # Cadastro e login
 curl -X POST $API/auth/register -H "Content-Type: application/json" \
-     -d '{"nome":"Ana Souza","email":"ana@cti.com","senha":"senha1234"}'
+     -d '{"nome":"Ana Souza","email":"ana@planiq.com","senha":"senha1234"}'
 
 TOKEN=$(curl -s -X POST $API/auth/login -H "Content-Type: application/json" \
-     -d '{"email":"ana@cti.com","senha":"senha1234"}' | python -c "import sys,json;print(json.load(sys.stdin)['token'])")
+     -d '{"email":"ana@planiq.com","senha":"senha1234"}' | python -c "import sys,json;print(json.load(sys.stdin)['token'])")
 
 # Sem token: 401
 curl -i $API/dashboard

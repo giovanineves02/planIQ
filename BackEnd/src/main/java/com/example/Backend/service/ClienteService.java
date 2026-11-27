@@ -81,7 +81,7 @@ public class ClienteService {
 
                     return new ClienteResumoDTO(
                             cliente.getId(),
-                            cliente.getCodigoCti(),
+                            cliente.getCodigoPlaniq(),
                             cliente.getNome(),
                             cliente.getConsultor() == null ? null : cliente.getConsultor().getNome(),
                             cliente.getSegmento(),

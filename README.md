@@ -14,7 +14,7 @@ inicie corretamente.
   planilhas no navegador).
 - **Back-End:** Java, Spring Boot (Web, Data JPA, Security, Validation), banco H2 em memória
   para desenvolvimento.
-- **Ciência de Dados (futuro):** Python / Pandas.
+- **Ciência de Dados:** Python, FastAPI, NumPy, SciPy, Pandas, SQLAlchemy (pasta `analytics-python`).
 
 ## Versões principais
 
@@ -50,6 +50,22 @@ cd BackEnd
 No Windows, use `mvnw.cmd spring-boot:run`. Nesta Sprint, o Back-End usa um banco H2 em
 memória (configurado em `src/main/resources/application.properties`) apenas para garantir que
 a aplicação inicie sem depender de um PostgreSQL externo.
+
+## Como iniciar o serviço Python (analytics-python)
+
+```bash
+cd analytics-python
+python -m venv .venv
+.venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env          # Linux/macOS: cp .env.example .env
+uvicorn api:app --port 8000
+```
+
+No `.env`, use os mesmos dados de banco do Back-End (`DB_HOST`, `DB_NAME=planiq`, `DB_USER`,
+`DB_PASSWORD`) e, se usar chave, `ETL_API_KEY` igual ao `ETL_KEY` do Back-End. O Spring Boot
+chama o Python em `ETL_URL` (padrão `http://localhost:8000/etl`) depois de cada upload.
+Detalhes em [analytics-python/README.md](analytics-python/README.md).
 
 ## Telas entregues
 

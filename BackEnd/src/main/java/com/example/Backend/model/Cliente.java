@@ -32,8 +32,8 @@ public class Cliente {
     @JsonIgnore
     private UploadLote lote;
 
-    @Column(name = "codigo_cti", nullable = false, length = 60)
-    private String codigoCti;
+    @Column(name = "codigo_planiq", nullable = false, length = 60)
+    private String codigoPlaniq;
 
     @Column(nullable = false, length = 255)
     private String nome;
@@ -81,8 +81,8 @@ public class Cliente {
         return lote;
     }
 
-    public String getCodigoCti() {
-        return codigoCti;
+    public String getCodigoPlaniq() {
+        return codigoPlaniq;
     }
 
     public String getNome() {

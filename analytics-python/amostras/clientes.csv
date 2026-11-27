@@ -1,0 +1,34 @@
+codigo_cliente,nome_cliente,consultor,segmento,nivel_cliente,faturamento_anual,servicos_contratados,data_contratacao,cidade,uf
+PIQ001,Metalúrgica Horizonte,Ana Souza,IND.,A,1850000,Internet Dedicada;Firewall,2025-01-15,Campinas,SP
+PIQ002,Mercado Central,carlos lima,Comercio,B,420000,Backup;Firewall,2025-01-30,Hortolândia,SP
+PIQ003,Clínica Vida,ANA SOUZA,saude,B,380000,Backup,15/02/2025,Valinhos,SP
+PIQ004,Escola Saber,Bruno Alves,Edu,C,95000,Link Empresarial,2025-02-20,Sumaré,SP
+PIQ005,TecSoft Sistemas,bruno alves,TI,A,"R$ 2.300.000,00",Cloud;Backup;Firewall;MPLS,2025-03-03,Campinas,SP
+PIQ006,Padaria Pão Quente,Carla Mendes,Comércio,C,120000,Internet Dedicada,2025-03-10,Paulínia,SP
+PIQ007,Auto Peças Rocha,Carlos Lima,comercio,b,510000,Link Empresarial;Backup,12/03/2025,Americana,sp
+PIQ008,Indústria Química Sul,Ana Souza,Industria,A,3100000,Internet Dedicada;MPLS;Firewall;Cloud,2025-04-01,Jundiaí,SP
+PIQ009,Consultoria Prisma,Carla Mendes,Serviços,B,640000,Cloud;Backup,2025-04-18,Campinas,SP
+PIQ010,Laboratório Bio,Bruno Alves,Saúde,A,1450000,Internet Dedicada;Backup;Firewall,2025-05-06,Indaiatuba,SP
+PIQ011,Colégio Futuro,carla mendes,educacao,B,310000,Link Empresarial;Firewall,2025-05-22,Campinas,SP
+PIQ012,Transportes Veloz,Carlos Lima,serv,B,720000,MPLS;Link Empresarial,2025-06-02,Hortolândia,SP
+PIQ013,Loja da Esquina,Carla Mendes,COM,C,80000,Backup,2025-06-15,Sumaré,SP
+PIQ014,Fundição Ferro Forte,Ana Souza,Industrial,A,2750000,Internet Dedicada;MPLS;Cloud,2025-07-01,Limeira,SP
+PIQ015,Data Center Norte,Bruno Alves,Tecnologia,A,15000000,Internet Dedicada;MPLS;Cloud;Firewall;Backup,2025-07-20,Campinas,SP
+PIQ016,Ótica Visão,Carlos Lima,Comércio,C,150000,Link Empresarial,2025-08-05,Valinhos,SP
+PIQ017,Hospital São Lucas,Ana Souza,saúde,A,1980000,Internet Dedicada;Firewall;Backup,2025-08-19,Campinas,SP
+PIQ018,Escritório Contábil Exato,Carla Mendes,Serviços,C,210000,Backup;Cloud,2025-09-02,Americana,SP
+PIQ019,Gráfica Rápida,Carlos Lima,Ind,B,560000,Link Empresarial;Firewall,2025-09-16,Sumaré,SP
+PIQ020,Faculdade Nova Era,Bruno Alves,Educação,B,890000,Internet Dedicada;Cloud,2025-10-01,Campinas,SP
+PIQ021,Supermercado Bom Preço,Carlos Lima,Comercio,B,980000,Internet Dedicada;Backup;Firewall,2025-10-14,Paulínia,SP
+PIQ022,Startup Nuvem,Bruno Alves,tec,C,240000,Cloud,2025-11-03,Campinas,SP
+PIQ023,Usinagem Precisa,"  ana   souza ",IND.,B,830000,MPLS;Firewall,2025-11-20,Indaiatuba,SP
+PIQ024,Farmácia Saúde Já,Carla Mendes,Saude,C,175000,Backup,2025-11-28,Sumaré,SP
+PIQ025,Logística Express,Carlos Lima,Serviços,A,1620000,MPLS;Link Empresarial;Cloud,2026-01-12,Jundiaí,SP
+PIQ026,Cursinho Aprovação,Carla Mendes,EDU,C,60000,Link Empresarial,2026-01-27,Valinhos,SP
+PIQ027,Software House Código,Bruno Alves,TI,B,700000,Cloud;Firewall,2026-02-10,Campinas,SP
+PIQ028,Plásticos Moldar,Ana Souza,Indústria,B,"940.000",Internet Dedicada;MPLS,2026-03-02,Americana,SP
+PIQ029,Clínica Sorriso,Carla Mendes,saude,C,130000,Backup;Link Empresarial,2026-03-25,Hortolândia,SP
+PIQ030,Atacado Real,Carlos Lima,Comércio,A,1300000,Internet Dedicada;Firewall;Backup,2026-04-07,Campinas,SP
+PIQ031,Fazenda Boa Terra,Ana Souza,Agro,B,450000,Internet Dedicada,2026-04-15,Mogi Mirim,SP
+PIQ005,TecSoft Sistemas (repetida),Bruno Alves,TI,A,2300000,Cloud,2025-03-03,Campinas,SP
+PIQ032,Loja Teste,,Comércio,D,-5000,Backup,31/02/2026,Campinas,SP
