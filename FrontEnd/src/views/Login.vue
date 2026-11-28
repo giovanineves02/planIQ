@@ -1,15 +1,32 @@
-<script setup lang="ts">
+<script setup>
 import { ref } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
+import { useAuthStore } from "../store/authStore";
 import logo from "../assets/logo.png";
 
 const router = useRouter();
+const rota = useRoute();
+const auth = useAuthStore();
 
 const email = ref("");
-const password = ref("");
+const senha = ref("");
 
-function handleSubmit() {
-  router.push("/upload");
+// Quando o token expira, o interceptador do api.js devolve para ca com
+// ?expirou=1. Sem este aviso a pessoa seria deslogada sem entender por que.
+const expirou = ref(rota.query.expirou === "1");
+
+async function handleSubmit() {
+  expirou.value = false;
+
+  const entrou = await auth.entrar(email.value, senha.value);
+
+  if (entrou) {
+    // A guarda de rota guarda em ?destino a tela que a pessoa tentou abrir
+    // antes de ser mandada para o login. Conferimos o tipo porque uma query
+    // repetida (?destino=a&destino=b) chega como lista e quebraria o push.
+    const destino = rota.query.destino;
+    router.push(typeof destino === "string" ? destino : "/dashboard");
+  }
 }
 
 function voltarParaLanding() {
@@ -75,23 +92,44 @@ function voltarParaLanding() {
           <input
             type="email"
             v-model="email"
+            required
+            autocomplete="email"
             placeholder="seu@email.com"
             class="bg-[rgba(2,8,24,0.7)] border border-[rgba(37,99,235,0.3)] rounded-[10px] h-[51.609px] px-[18px] w-full font-normal text-sm text-[#e8f0fe] placeholder:text-[rgba(232,240,254,0.5)] outline-none focus:border-[rgba(37,99,235,0.7)] transition-colors"
           />
           <input
             type="password"
-            v-model="password"
+            v-model="senha"
+            required
+            autocomplete="current-password"
             placeholder="Senha"
             class="bg-[rgba(2,8,24,0.7)] border border-[rgba(37,99,235,0.3)] rounded-[10px] h-[51.609px] px-[18px] w-full font-normal text-sm text-[#e8f0fe] placeholder:text-[rgba(232,240,254,0.5)] outline-none focus:border-[rgba(37,99,235,0.7)] transition-colors"
           />
+
+          <!-- Sessão expirada: aviso de por que a pessoa voltou para o login -->
+          <p
+            v-if="expirou"
+            class="rounded-[10px] border border-[rgba(34,211,238,0.3)] bg-[rgba(34,211,238,0.08)] px-4 py-3 text-xs text-[#22d3ee]"
+          >
+            Sua sessão expirou. Entre novamente para continuar.
+          </p>
+
+          <!-- Erro do backend: credenciais inválidas, servidor fora do ar... -->
+          <p
+            v-if="auth.erro"
+            class="rounded-[10px] border border-red-400/30 bg-red-500/10 px-4 py-3 text-xs text-red-300"
+          >
+            {{ auth.erro }}
+          </p>
         </div>
 
         <!-- Submit button -->
         <button
           type="submit"
-          class="h-[52.781px] w-full cursor-pointer rounded-[10px] bg-[#2563EB] text-center text-base font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#22D3EE] hover:text-[#030D24] hover:shadow-[0_0_24px_rgba(34,211,238,0.7)] active:translate-y-0"
+          :disabled="auth.carregando"
+          class="h-[52.781px] w-full cursor-pointer rounded-[10px] bg-[#2563EB] text-center text-base font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#22D3EE] hover:text-[#030D24] hover:shadow-[0_0_24px_rgba(34,211,238,0.7)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:bg-[#2563EB] disabled:hover:text-white disabled:hover:shadow-none"
         >
-          Entrar no sistema
+          {{ auth.carregando ? "Entrando..." : "Entrar no sistema" }}
         </button>
 
         <!-- Forgot password -->

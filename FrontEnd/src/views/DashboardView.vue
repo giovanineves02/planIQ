@@ -6,294 +6,465 @@
       <!-- ================================================= -->
       <!-- CABEÇALHO                                         -->
       <!-- ================================================= -->
-      <header class="mb-6">
-        <h1 class="text-2xl font-bold text-white sm:text-3xl">Dashboard</h1>
-        <p class="mt-1 text-sm text-slate-400">
-          Base de clientes Provedor CTI — Agosto 2026
-        </p>
+      <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-bold text-white sm:text-3xl">Dashboard</h1>
+          <p class="mt-1 text-sm text-slate-400">
+            <template v-if="painel.lote">
+              {{ painel.lote.arquivo }} · processado em {{ data(painel.lote.enviadoEm) }}
+            </template>
+            <template v-else>Base de clientes CTI</template>
+          </p>
+        </div>
+
+        <button
+          type="button"
+          :disabled="painel.carregando"
+          class="cursor-pointer rounded-lg border border-blue-900/60 px-4 py-2 text-xs font-semibold text-[#93B8FF] transition-colors hover:border-cyan-400/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+          @click="painel.carregarDashboard"
+        >
+          {{ painel.carregando ? 'Atualizando...' : 'Atualizar' }}
+        </button>
       </header>
 
       <!-- ================================================= -->
-      <!-- KPIs                                              -->
+      <!-- ESTADOS: erro / carregando / vazio                -->
       <!-- ================================================= -->
-      <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <article
-          v-for="kpi in kpis"
-          :key="kpi.label"
-          class="rounded-2xl border border-blue-900/40 bg-[#071332] p-5"
+      <p
+        v-if="painel.erro"
+        class="rounded-2xl border border-red-400/30 bg-red-500/10 px-6 py-4 text-sm text-red-300"
+      >
+        {{ painel.erro }}
+      </p>
+
+      <p
+        v-else-if="painel.carregando && painel.semDados"
+        class="rounded-2xl border border-blue-900/40 bg-[#071332] px-6 py-10 text-center text-sm text-slate-400"
+      >
+        Carregando os dados do último lote...
+      </p>
+
+      <section
+        v-else-if="painel.semDados"
+        class="rounded-2xl border border-blue-900/40 bg-[#071332] px-6 py-12 text-center"
+      >
+        <h2 class="text-lg font-bold text-white">Nenhuma planilha processada ainda</h2>
+        <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">
+          O painel mostra as estatísticas do último lote que o ETL em Python concluiu.
+          Envie uma planilha para gerar os primeiros insights.
+        </p>
+        <RouterLink
+          to="/upload"
+          class="mt-6 inline-block rounded-lg bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#22D3EE] hover:text-[#030D24]"
         >
-          <p class="text-sm text-slate-400">{{ kpi.label }}</p>
-          <p class="mt-2 text-3xl font-bold text-white">{{ kpi.value }}</p>
-          <p class="mt-2 text-xs font-medium text-cyan-400">{{ kpi.delta }}</p>
-        </article>
+          Importar planilha
+        </RouterLink>
       </section>
 
       <!-- ================================================= -->
-      <!-- EVOLUÇÃO + DISTRIBUIÇÃO POR NÍVEL                 -->
+      <!-- CONTEÚDO                                          -->
       <!-- ================================================= -->
-      <section class="mt-6 grid gap-4 lg:grid-cols-[2fr_1fr]">
-        <!-- EVOLUÇÃO DA CARTEIRA -->
-        <article class="rounded-2xl border border-blue-900/40 bg-[#071332] p-5 sm:p-6">
-          <div class="flex items-center justify-between">
-            <div>
-              <h2 class="font-bold text-white">Evolução da carteira</h2>
-              <p class="text-xs text-slate-400">Clientes A, B e C por mês</p>
-            </div>
-            <div class="flex items-center gap-4 text-xs text-slate-400">
-              <span class="flex items-center gap-1.5">
-                <span class="h-2 w-2 rounded-full bg-cyan-400"></span>
-                Carteira
-              </span>
-              <span class="flex items-center gap-1.5">
-                <span class="h-2 w-2 rounded-full bg-amber-400"></span>
-                Meta
-              </span>
-            </div>
-          </div>
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="mt-6 h-48 w-full">
-            <polyline
-              :points="pontos(evolucao.carteira)"
-              fill="none"
-              stroke="#38bdf8"
-              stroke-width="1.5"
-              vector-effect="non-scaling-stroke"
-            />
-            <polyline
-              :points="pontos(evolucao.meta)"
-              fill="none"
-              stroke="#f59e0b"
-              stroke-width="1.5"
-              vector-effect="non-scaling-stroke"
-            />
-          </svg>
-          <div class="mt-2 flex justify-between text-xs text-slate-500">
-            <span v-for="mes in evolucao.meses" :key="mes">{{ mes }}</span>
-          </div>
-        </article>
+      <template v-else>
+        <!-- KPIs: número solto comunica melhor que gráfico -->
+        <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <article
+            v-for="kpi in kpis"
+            :key="kpi.label"
+            class="rounded-2xl border border-blue-900/40 bg-[#071332] p-5"
+          >
+            <p class="text-sm text-slate-400">{{ kpi.label }}</p>
+            <p class="mt-2 text-3xl font-bold text-white">{{ kpi.valor }}</p>
+            <p class="mt-2 text-xs font-medium text-cyan-400">{{ kpi.apoio }}</p>
+          </article>
+        </section>
 
-        <!-- DISTRIBUIÇÃO POR NÍVEL -->
-        <article class="rounded-2xl border border-blue-900/40 bg-[#071332] p-5 sm:p-6">
-          <h2 class="font-bold text-white">Distribuição por nível</h2>
-          <div class="mt-4 flex justify-center">
-            <svg viewBox="0 0 120 120" class="h-32 w-32 -rotate-90">
-              <circle
-                v-for="seg in donutSegmentos"
-                :key="seg.nome"
-                cx="60"
-                cy="60"
-                :r="raio"
-                fill="none"
-                :stroke="seg.cor"
-                stroke-width="14"
-                :stroke-dasharray="`${seg.comprimento} ${circunferencia}`"
-                :stroke-dashoffset="seg.offset"
-              />
-            </svg>
-          </div>
-          <ul class="mt-4 space-y-3">
+        <!-- Insights: as frases que o Python gera. É o propósito do projeto. -->
+        <section
+          v-if="painel.insights.length"
+          class="mt-6 rounded-2xl border border-blue-900/40 bg-[#071332] p-5 sm:p-6"
+        >
+          <h2 class="font-bold text-white">Insights estratégicos</h2>
+          <p class="text-xs text-slate-400">Gerados pela análise em Python</p>
+
+          <ul class="mt-5 space-y-3">
             <li
-              v-for="n in niveis"
-              :key="n.nome"
-              class="flex items-center justify-between text-sm"
+              v-for="(frase, indice) in painel.insights"
+              :key="indice"
+              class="flex gap-3 text-sm leading-6 text-slate-300"
             >
-              <span class="flex items-center gap-2 text-slate-300">
-                <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: n.cor }"></span>
-                {{ n.nome }}
-              </span>
-              <span class="font-semibold text-white">{{ n.valor }}</span>
+              <span class="mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-cyan-400" />
+              {{ frase }}
             </li>
           </ul>
-        </article>
-      </section>
+        </section>
 
-      <!-- ================================================= -->
-      <!-- CLIENTES POR SEGMENTO                             -->
-      <!-- ================================================= -->
-      <section class="mt-6 grid gap-4 lg:grid-cols-[2fr_1fr]">
-        <article class="rounded-2xl border border-blue-900/40 bg-[#071332] p-5 sm:p-6">
-          <h2 class="font-bold text-white">Clientes por segmento</h2>
-          <div class="mt-6 space-y-4">
-            <div v-for="s in segmentos" :key="s.nome">
-              <p class="mb-1 text-xs text-slate-400">{{ s.nome }}</p>
-              <div class="flex h-3 w-full overflow-hidden rounded-full bg-[#030d24]">
+        <section class="mt-6 grid gap-4 lg:grid-cols-[2fr_1fr]">
+          <!-- Contratações por mês: uma série só. Duas escalas no mesmo eixo
+               (clientes e acumulado) distorceriam a leitura, então o acumulado
+               aparece no tooltip, não como segunda linha. -->
+          <article class="rounded-2xl border border-blue-900/40 bg-[#071332] p-5 sm:p-6">
+            <h2 class="font-bold text-white">Contratações por mês</h2>
+            <p class="text-xs text-slate-400">Clientes que entraram em cada mês</p>
+
+            <div class="mt-6 flex h-48 items-end gap-[2px]">
+              <div
+                v-for="mes in painel.porMes"
+                :key="mes.mes"
+                class="group relative flex h-full flex-1 items-end"
+                :title="`${mesCurto(mes.mes)}: ${mes.clientes} cliente(s) · ${moeda(mes.faturamento)} · acumulado ${mes.acumulado}`"
+              >
                 <div
-                  class="bg-cyan-400"
-                  :style="{ width: (s.a / maiorLinha(s)) * 33.33 + '%' }"
-                ></div>
-                <div
-                  class="bg-emerald-400"
-                  :style="{ width: (s.b / maiorLinha(s)) * 33.33 + '%' }"
-                ></div>
-                <div
-                  class="bg-amber-400"
-                  :style="{ width: (s.c / maiorLinha(s)) * 33.33 + '%' }"
-                ></div>
+                  class="w-full rounded-t bg-[#3987e5] transition-colors group-hover:bg-[#22D3EE]"
+                  :style="{ height: alturaDaBarra(mes.clientes, maiorMes) }"
+                />
               </div>
             </div>
-          </div>
-          <div class="mt-5 flex items-center gap-4 text-xs text-slate-400">
-            <span class="flex items-center gap-1.5">
-              <span class="h-2 w-2 rounded-full bg-cyan-400"></span> Nível A
-            </span>
-            <span class="flex items-center gap-1.5">
-              <span class="h-2 w-2 rounded-full bg-emerald-400"></span> Nível B
-            </span>
-            <span class="flex items-center gap-1.5">
-              <span class="h-2 w-2 rounded-full bg-amber-400"></span> Nível C
-            </span>
-          </div>
-        </article>
 
-        <!-- PARTICIPAÇÃO POR SEGMENTO -->
-        <article class="rounded-2xl border border-blue-900/40 bg-[#071332] p-5 sm:p-6">
-          <h2 class="font-bold text-white">Participação por segmento</h2>
-          <ul class="mt-5 space-y-4">
-            <li v-for="s in segmentos" :key="s.nome">
-              <div class="flex justify-between text-sm">
-                <span class="text-slate-300">{{ s.nome }}</span>
-                <span class="font-semibold text-white">
-                  {{ (((s.a + s.b + s.c) / totalGeral) * 100).toFixed(1) }}%
+            <div class="mt-2 flex gap-[2px] text-[10px] text-slate-500">
+              <span v-for="mes in painel.porMes" :key="mes.mes" class="flex-1 truncate text-center">
+                {{ mesCurto(mes.mes) }}
+              </span>
+            </div>
+          </article>
+
+          <!-- Distribuição por nível: 3 partes de um todo -->
+          <article class="rounded-2xl border border-blue-900/40 bg-[#071332] p-5 sm:p-6">
+            <h2 class="font-bold text-white">Distribuição por nível</h2>
+
+            <div class="mt-4 flex justify-center">
+              <svg viewBox="0 0 120 120" class="h-32 w-32 -rotate-90" role="img"
+                aria-label="Proporção de clientes por nível">
+                <circle
+                  v-for="fatia in donut"
+                  :key="fatia.nivel"
+                  cx="60"
+                  cy="60"
+                  :r="raio"
+                  fill="none"
+                  :stroke="fatia.cor"
+                  stroke-width="14"
+                  :stroke-dasharray="`${fatia.comprimento} ${circunferencia}`"
+                  :stroke-dashoffset="fatia.offset"
+                />
+              </svg>
+            </div>
+
+            <!-- Legenda com valor: a identidade nunca depende só da cor -->
+            <ul class="mt-4 space-y-3">
+              <li
+                v-for="nivel in painel.porNivel"
+                :key="nivel.nivel"
+                class="flex items-center justify-between text-sm"
+              >
+                <span class="flex items-center gap-2 text-slate-300">
+                  <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: corDoNivel(nivel.nivel) }" />
+                  Nível {{ nivel.nivel }}
                 </span>
-              </div>
-              <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#030d24]">
-                <div
-                  class="h-full rounded-full bg-cyan-400"
-                  :style="{ width: ((s.a + s.b + s.c) / totalGeral) * 100 + '%' }"
-                ></div>
-              </div>
-            </li>
-          </ul>
-        </article>
-      </section>
+                <span class="font-semibold text-white">
+                  {{ nivel.clientes }}
+                  <span class="ml-1 text-xs font-normal text-slate-400">
+                    {{ porcentagem(nivel.percentual) }}
+                  </span>
+                </span>
+              </li>
+            </ul>
+          </article>
+        </section>
 
-      <!-- ================================================= -->
-      <!-- MATRIZ SEGMENTO x NÍVEL                          -->
-      <!-- ================================================= -->
-      <section class="mt-6 overflow-hidden rounded-2xl border border-blue-900/40 bg-[#071332]">
-        <header class="border-b border-blue-900/40 p-4 sm:p-5">
-          <h2 class="font-bold text-white">Matriz segmento x nível</h2>
-        </header>
-        <div class="overflow-x-auto">
-          <table class="min-w-full text-sm">
-            <thead class="bg-[#030d24]">
-              <tr>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-semibold text-slate-300">Segmento</th>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-semibold text-slate-300">Nível A</th>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-semibold text-slate-300">Nível B</th>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-semibold text-slate-300">Nível C</th>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-semibold text-slate-300">Total</th>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-semibold text-white">% da base</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="s in segmentos" :key="s.nome" class="border-t border-blue-900/40">
-                <td class="whitespace-nowrap px-4 py-3 font-semibold text-white">{{ s.nome }}</td>
-                <td class="whitespace-nowrap px-4 py-3 text-slate-300">{{ s.a }}</td>
-                <td class="whitespace-nowrap px-4 py-3 text-slate-300">{{ s.b }}</td>
-                <td class="whitespace-nowrap px-4 py-3 text-slate-300">{{ s.c }}</td>
-                <td class="whitespace-nowrap px-4 py-3 font-semibold text-white">{{ s.a + s.b + s.c }}</td>
-                <td class="whitespace-nowrap px-4 py-3 text-cyan-400">
-                  {{ (((s.a + s.b + s.c) / totalGeral) * 100).toFixed(1) }}%
-                </td>
-              </tr>
-              <tr class="border-t border-blue-800/50 bg-[#030d24]">
-                <td class="whitespace-nowrap px-4 py-3 font-bold text-white">Total</td>
-                <td class="whitespace-nowrap px-4 py-3 font-bold text-white">
-                  {{ segmentos.reduce((s, x) => s + x.a, 0) }}
-                </td>
-                <td class="whitespace-nowrap px-4 py-3 font-bold text-white">
-                  {{ segmentos.reduce((s, x) => s + x.b, 0) }}
-                </td>
-                <td class="whitespace-nowrap px-4 py-3 font-bold text-white">
-                  {{ segmentos.reduce((s, x) => s + x.c, 0) }}
-                </td>
-                <td class="whitespace-nowrap px-4 py-3 font-bold text-white">{{ totalGeral }}</td>
-                <td class="whitespace-nowrap px-4 py-3 font-bold text-cyan-400">100%</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+        <!-- Por segmento: a pergunta central do projeto -->
+        <section class="mt-6 overflow-hidden rounded-2xl border border-blue-900/40 bg-[#071332]">
+          <header class="border-b border-blue-900/40 p-4 sm:p-5">
+            <h2 class="font-bold text-white">Retorno por segmento</h2>
+            <p class="text-xs text-slate-400">
+              Ordenado por participação no faturamento — responde "qual segmento traz mais retorno?"
+            </p>
+          </header>
+
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+              <thead class="bg-[#030d24]">
+                <tr>
+                  <th class="whitespace-nowrap px-4 py-3 text-left font-semibold text-slate-300">Segmento</th>
+                  <th class="whitespace-nowrap px-4 py-3 text-left font-semibold text-slate-300">Clientes</th>
+                  <th class="whitespace-nowrap px-4 py-3 text-left font-semibold text-slate-300">Faturamento</th>
+                  <th class="whitespace-nowrap px-4 py-3 text-left font-semibold text-slate-300">Média</th>
+                  <th class="whitespace-nowrap px-4 py-3 text-left font-semibold text-white">% do faturamento</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="segmento in segmentosPorFaturamento"
+                  :key="segmento.segmento"
+                  class="border-t border-blue-900/40"
+                >
+                  <td class="whitespace-nowrap px-4 py-3 font-semibold text-white">{{ segmento.segmento }}</td>
+                  <td class="whitespace-nowrap px-4 py-3 text-slate-300">{{ segmento.clientes }}</td>
+                  <td class="whitespace-nowrap px-4 py-3 text-slate-300">{{ moeda(segmento.faturamentoTotal) }}</td>
+                  <td class="whitespace-nowrap px-4 py-3 text-slate-300">{{ moeda(segmento.media) }}</td>
+                  <td class="px-4 py-3">
+                    <div class="flex items-center gap-3">
+                      <div class="h-1.5 w-24 overflow-hidden rounded-full bg-[#030d24]">
+                        <div
+                          class="h-full rounded-full bg-[#3987e5]"
+                          :style="{ width: `${segmento.percentualFaturamento}%` }"
+                        />
+                      </div>
+                      <span class="whitespace-nowrap text-cyan-400">
+                        {{ porcentagem(segmento.percentualFaturamento) }}
+                      </span>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="mt-6 grid gap-4 lg:grid-cols-2">
+          <!-- Maiores clientes -->
+          <article class="overflow-hidden rounded-2xl border border-blue-900/40 bg-[#071332]">
+            <header class="border-b border-blue-900/40 p-4 sm:p-5">
+              <h2 class="font-bold text-white">Maiores clientes</h2>
+              <p class="text-xs text-slate-400">Top 5 por faturamento anual</p>
+            </header>
+
+            <ul class="divide-y divide-blue-900/40">
+              <li
+                v-for="cliente in painel.topClientes"
+                :key="cliente.codigo"
+                class="flex items-center justify-between gap-4 px-4 py-3 sm:px-5"
+              >
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-semibold text-white">{{ cliente.nome }}</p>
+                  <p class="truncate text-xs text-slate-400">
+                    {{ cliente.codigo }} · {{ cliente.segmento }} · nível {{ cliente.nivel }}
+                  </p>
+                </div>
+                <span class="whitespace-nowrap text-sm font-semibold text-cyan-400">
+                  {{ moeda(cliente.faturamento) }}
+                </span>
+              </li>
+            </ul>
+          </article>
+
+          <!-- Serviços mais contratados -->
+          <article class="rounded-2xl border border-blue-900/40 bg-[#071332] p-5 sm:p-6">
+            <h2 class="font-bold text-white">Serviços mais contratados</h2>
+            <p class="text-xs text-slate-400">Presença na carteira</p>
+
+            <ul class="mt-5 space-y-4">
+              <li v-for="servico in painel.porServico" :key="servico.servico">
+                <div class="flex items-baseline justify-between gap-3 text-sm">
+                  <span class="truncate text-slate-300">{{ servico.servico }}</span>
+                  <span class="whitespace-nowrap font-semibold text-white">
+                    {{ servico.contratos }}
+                    <span class="ml-1 text-xs font-normal text-slate-400">
+                      {{ porcentagem(servico.percentual) }}
+                    </span>
+                  </span>
+                </div>
+                <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#030d24]">
+                  <div
+                    class="h-full rounded-full bg-[#3987e5]"
+                    :style="{ width: `${servico.percentual}%` }"
+                  />
+                </div>
+              </li>
+            </ul>
+          </article>
+        </section>
+
+        <!-- Estatística das aulas: boxplot, intervalo de confiança, correlação -->
+        <section class="mt-6 grid gap-4 lg:grid-cols-3">
+          <article class="rounded-2xl border border-blue-900/40 bg-[#071332] p-5 sm:p-6">
+            <h2 class="font-bold text-white">Dispersão do faturamento</h2>
+            <dl class="mt-4 space-y-2 text-sm">
+              <div class="flex justify-between">
+                <dt class="text-slate-400">1º quartil</dt>
+                <dd class="text-slate-200">{{ moeda(painel.boxplot.q1) }}</dd>
+              </div>
+              <div class="flex justify-between">
+                <dt class="text-slate-400">Mediana</dt>
+                <dd class="text-slate-200">{{ moeda(painel.boxplot.mediana) }}</dd>
+              </div>
+              <div class="flex justify-between">
+                <dt class="text-slate-400">3º quartil</dt>
+                <dd class="text-slate-200">{{ moeda(painel.boxplot.q3) }}</dd>
+              </div>
+              <div class="flex justify-between border-t border-blue-900/40 pt-2">
+                <dt class="text-slate-400">Outliers</dt>
+                <dd class="font-semibold text-cyan-400">
+                  {{ (painel.boxplot.outliers || []).length }} cliente(s)
+                </dd>
+              </div>
+            </dl>
+          </article>
+
+          <article class="rounded-2xl border border-blue-900/40 bg-[#071332] p-5 sm:p-6">
+            <h2 class="font-bold text-white">Intervalo de confiança</h2>
+            <p class="text-xs text-slate-400">95% para a média do faturamento</p>
+            <p class="mt-4 text-lg font-bold text-white">
+              {{ moeda(painel.intervaloConfianca.de) }}
+            </p>
+            <p class="text-xs text-slate-500">até</p>
+            <p class="text-lg font-bold text-white">
+              {{ moeda(painel.intervaloConfianca.ate) }}
+            </p>
+            <p class="mt-3 text-xs text-slate-400">
+              margem de {{ moeda(painel.intervaloConfianca.margem) }}
+            </p>
+          </article>
+
+          <article class="rounded-2xl border border-blue-900/40 bg-[#071332] p-5 sm:p-6">
+            <h2 class="font-bold text-white">Correlação</h2>
+            <p class="text-xs text-slate-400">Serviços contratados × faturamento</p>
+            <p class="mt-4 font-mono text-3xl font-bold text-white">
+              {{ painel.correlacao.pearson ?? '—' }}
+            </p>
+            <p class="mt-3 text-xs leading-5 text-slate-400">
+              {{ painel.correlacao.interpretacao || 'Dados insuficientes para calcular a correlação.' }}
+            </p>
+          </article>
+        </section>
+
+        <!-- Qualidade do lote: mostra o valor do tratamento -->
+        <section class="mt-6 rounded-2xl border border-blue-900/40 bg-[#071332] p-5 sm:p-6">
+          <h2 class="font-bold text-white">Qualidade da importação</h2>
+          <p class="text-xs text-slate-400">O que o tratamento corrigiu neste lote</p>
+
+          <div class="mt-5 grid gap-5 sm:grid-cols-3 lg:grid-cols-5">
+            <div v-for="item in qualidade" :key="item.label">
+              <p class="text-2xl font-bold text-white">{{ item.valor }}</p>
+              <p class="mt-1 text-xs text-slate-400">{{ item.label }}</p>
+            </div>
+          </div>
+
+          <p
+            v-if="(painel.qualidade.avisos || []).length"
+            class="mt-5 rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-xs leading-5 text-amber-200/90"
+          >
+            {{ painel.qualidade.avisos.join(' · ') }}
+          </p>
+        </section>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
+import { RouterLink } from 'vue-router'
 import Sidebar from '../components/Sidebar.vue'
+import { usePainelStore } from '../store/painelStore'
+import { data, moeda, mesCurto, numero, porcentagem } from '../services/formato'
+
+const painel = usePainelStore()
+
+onMounted(painel.carregarDashboard)
 
 // =====================================================
-// DADOS (mock — troque pelos dados reais da store depois)
+// KPIs
 // =====================================================
-const kpis = [
-  { label: 'Clientes CTI ativos', value: 164, delta: '+12 este mês' },
-  { label: 'Consultores responsáveis', value: 11, delta: '3 carteiras abertas' },
-  { label: 'Clientes nível A', value: 63, delta: '38,4% da base' },
-  { label: 'Serviços contratados', value: 312, delta: '+21 no mês' },
-]
+const kpis = computed(() => {
+  const resumo = painel.resumo
 
-const evolucao = {
-  meses: ['Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago'],
-  carteira: [48, 55, 51, 58, 60, 64],
-  meta: [40, 42, 44, 46, 48, 50],
-}
+  return [
+    {
+      label: 'Clientes na carteira',
+      valor: numero(resumo.totalClientes),
+      apoio: `${numero(resumo.consultores)} consultor(es)`
+    },
+    {
+      label: 'Faturamento total',
+      valor: moeda(resumo.faturamentoTotal),
+      apoio: `mediana ${moeda(resumo.mediana)}`
+    },
+    {
+      label: 'Faturamento médio',
+      valor: moeda(resumo.media),
+      apoio: `desvio ${moeda(resumo.desvioPadrao)}`
+    },
+    {
+      label: 'Segmento mais frequente',
+      valor: resumo.segmentoMaisFrequente || '—',
+      apoio: `nível ${resumo.nivelMaisFrequente || '—'} predomina`
+    }
+  ]
+})
 
-const niveis = [
-  { nome: 'Nível A', valor: 63, cor: '#38bdf8' },
-  { nome: 'Nível B', valor: 70, cor: '#22c55e' },
-  { nome: 'Nível C', valor: 31, cor: '#f59e0b' },
-]
+const qualidade = computed(() => {
+  const q = painel.qualidade
 
-const totalNiveis = computed(() => niveis.reduce((soma, n) => soma + n.valor, 0))
+  return [
+    { label: 'linhas recebidas', valor: numero(q.linhasRecebidas) },
+    { label: 'linhas válidas', valor: numero(q.linhasValidas) },
+    { label: 'linhas recusadas', valor: numero(q.linhasInvalidas) },
+    { label: 'segmentos corrigidos', valor: numero(q.correcoesSegmento) },
+    { label: 'nomes corrigidos', valor: numero(q.correcoesConsultor) }
+  ]
+})
 
-const segmentos = [
-  { nome: 'Indústria', a: 28, b: 21, c: 9 },
-  { nome: 'Comércio', a: 22, b: 18, c: 7 },
-  { nome: 'Serviços', a: 11, b: 18, c: 10 },
-  { nome: 'Saúde', a: 6, b: 19, c: 6 },
-  { nome: 'Educação', a: 2, b: 9, c: 3 },
-  { nome: 'Outros', a: 0, b: 5, c: 4 },
-]
-
-const totalGeral = computed(() =>
-  segmentos.reduce((soma, s) => soma + s.a + s.b + s.c, 0)
+// =====================================================
+// GRÁFICO DE BARRAS (contratações por mês)
+// =====================================================
+const maiorMes = computed(() =>
+  painel.porMes.reduce((maior, mes) => Math.max(maior, mes.clientes), 0)
 )
 
-function maiorLinha(s) {
-  return Math.max(s.a, s.b, s.c, 1)
+// Barra de valor 0 ganha 2px para continuar visível como "mês sem contratação".
+function alturaDaBarra(valor, maior) {
+  if (!maior) return '2px'
+  const altura = (valor / maior) * 100
+  return altura > 0 ? `${altura}%` : '2px'
 }
 
 // =====================================================
-// GEOMETRIA DO DONUT (SVG)
+// DONUT (distribuição por nível)
 // =====================================================
+// Cores validadas para fundo escuro (os três primeiros slots da paleta de
+// referência): passam banda de luminosidade, piso de croma, separação para
+// daltonismo e contraste contra a superfície do card.
+// A cor segue o NÍVEL, nunca a posição na lista.
+const CORES_POR_NIVEL = {
+  A: '#3987e5',
+  B: '#199e70',
+  C: '#d95926'
+}
+
+function corDoNivel(nivel) {
+  return CORES_POR_NIVEL[nivel] || '#64748b'
+}
+
 const raio = 52
 const circunferencia = 2 * Math.PI * raio
 
-const donutSegmentos = computed(() => {
+const donut = computed(() => {
+  const total = painel.porNivel.reduce((soma, nivel) => soma + nivel.clientes, 0)
+
+  if (!total) return []
+
   let acumulado = 0
-  return niveis.map((n) => {
-    const fracao = n.valor / totalNiveis.value
-    const comprimento = fracao * circunferencia
+
+  return painel.porNivel.map((nivel) => {
+    const fracao = nivel.clientes / total
+    // -2 abre um respiro de 2px entre as fatias, para elas não se encostarem.
+    const comprimento = Math.max(fracao * circunferencia - 2, 0)
     const offset = -acumulado * circunferencia
+
     acumulado += fracao
-    return { ...n, comprimento, offset }
+
+    return { nivel: nivel.nivel, cor: corDoNivel(nivel.nivel), comprimento, offset }
   })
 })
 
 // =====================================================
-// GEOMETRIA DA LINHA (SVG)
+// ORDENAÇÃO POR RETORNO
 // =====================================================
-function pontos(serie) {
-  const max = Math.max(...evolucao.carteira, ...evolucao.meta)
-  const min = Math.min(...evolucao.carteira, ...evolucao.meta)
-  const largura = 100
-  const altura = 100
-  return serie
-    .map((v, i) => {
-      const x = (i / (serie.length - 1)) * largura
-      const y = altura - ((v - min) / (max - min)) * altura
-      return `${x},${y}`
-    })
-    .join(' ')
-}
+// O Python ordena por quantidade de clientes; aqui a pergunta é de retorno,
+// então reordenamos por participação no faturamento (sem mutar o array do store).
+const segmentosPorFaturamento = computed(() =>
+  [...painel.porSegmento].sort(
+    (a, b) => (b.percentualFaturamento || 0) - (a.percentualFaturamento || 0)
+  )
+)
 </script>

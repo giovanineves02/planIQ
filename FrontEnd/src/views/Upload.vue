@@ -56,20 +56,70 @@
               <p class="mt-1 text-xs text-[#5B80B8]">colunas encontradas</p>
             </div>
           </div>
-          <button v-if="store.dadosTratados.length" type="button" class="mt-8 w-full cursor-pointer rounded-md border border-[#2250A5] px-4 py-2.5 text-xs font-semibold text-[#93B8FF] transition-colors duration-200 hover:border-red-400/60 hover:bg-red-500/10 hover:text-red-300" @click="store.limpar">
+          <!-- Envio ao backend: POST /api/upload -->
+          <button
+            v-if="store.dadosTratados.length"
+            type="button"
+            :disabled="!store.podeEnviar"
+            class="mt-8 w-full cursor-pointer rounded-md bg-[#2563EB] px-4 py-2.5 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#22D3EE] hover:text-[#030D24] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:bg-[#2563EB] disabled:hover:text-white"
+            @click="store.enviarParaBackend"
+          >
+            {{ store.enviando ? 'Enviando...' : 'Enviar para o backend' }}
+          </button>
+
+          <button v-if="store.dadosTratados.length" type="button" class="mt-3 w-full cursor-pointer rounded-md border border-[#2250A5] px-4 py-2.5 text-xs font-semibold text-[#93B8FF] transition-colors duration-200 hover:border-red-400/60 hover:bg-red-500/10 hover:text-red-300" @click="store.limpar">
             Limpar importação
           </button>
         </aside>
       </div>
 
-      <!-- Bloco informativo: próxima etapa do projeto -->
-      <section class="mt-4 rounded-xl border border-[#1A3972] bg-[#081333]/90 p-6 shadow-[0_18px_50px_rgba(0,0,0,0.12)] sm:p-8">
-        <h3 class="text-sm font-semibold text-[#22D3EE]">Próxima etapa do projeto</h3>
-        <p class="mt-2 text-sm leading-6 text-[#6E8DCE]">
-          Após o upload, os dados serão enviados ao backend Spring Boot via Axios. O tratamento de Ciência de Dados
-          ficará no Python/Pandas e a persistência no PostgreSQL/Azure.
+      <!-- Aviso preventivo: o backend recusa o lote inteiro se não reconhecer
+           algum segmento, então é melhor avisar antes de enviar. -->
+      <section
+        v-if="store.segmentosDesconhecidos.length"
+        class="mt-4 rounded-xl border border-amber-400/30 bg-amber-500/10 p-6 sm:p-8"
+      >
+        <h3 class="text-sm font-semibold text-amber-300">Segmento não reconhecido</h3>
+        <p class="mt-2 text-sm leading-6 text-amber-200/80">
+          O backend aceita apenas Indústria, Comércio, Serviços, Saúde, Educação e Tecnologia, e recusa a planilha
+          inteira se encontrar outro valor. Corrija na planilha antes de enviar:
+          <span class="font-semibold text-amber-100">{{ store.segmentosDesconhecidos.join(', ') }}</span>
         </p>
       </section>
+
+      <!-- Resultado do envio: o LoteDTO que o backend devolve -->
+      <section
+        v-if="store.lote"
+        class="mt-4 rounded-xl border border-[#1A3972] bg-[#081333]/90 p-6 shadow-[0_18px_50px_rgba(0,0,0,0.12)] sm:p-8"
+      >
+        <div class="flex flex-wrap items-center gap-3">
+          <h3 class="text-sm font-semibold text-[#22D3EE]">Lote #{{ store.lote.id }}</h3>
+          <span class="rounded-full bg-[#0C234B] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#22D3EE]">
+            {{ store.lote.status }}
+          </span>
+        </div>
+
+        <p class="mt-3 text-sm leading-6 text-[#6E8DCE]">{{ store.lote.mensagem }}</p>
+
+        <div class="mt-5 flex flex-wrap gap-8">
+          <div>
+            <p class="text-2xl font-bold text-white">{{ store.lote.linhasRecebidas }}</p>
+            <p class="mt-1 text-xs text-[#5B80B8]">linhas recebidas</p>
+          </div>
+          <div>
+            <p class="text-2xl font-bold text-[#22D3EE]">{{ store.lote.linhasValidas }}</p>
+            <p class="mt-1 text-xs text-[#5B80B8]">linhas válidas</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Erro do envio: validação do backend, chave do ETL, Python fora do ar -->
+      <p
+        v-if="store.erroEnvio"
+        class="mt-4 rounded-xl border border-red-400/30 bg-red-500/10 px-6 py-4 text-sm text-red-300"
+      >
+        {{ store.erroEnvio }}
+      </p>
 
       <!-- Pré-visualização -->
       <section class="mt-4 overflow-hidden rounded-xl border border-[#1A3972] bg-[#081333]/90 shadow-[0_18px_50px_rgba(0,0,0,0.12)]">
@@ -116,9 +166,9 @@
 
 <script setup>
 import Sidebar from '../components/Sidebar.vue'
-import { useuploadStore } from '../store/uploadStore'
+import { useUploadStore } from '../store/uploadStore'
 
-const store = useuploadStore()
+const store = useUploadStore()
 
 function importarArquivo(file) {
   if (file) store.lerArquivo(file)
