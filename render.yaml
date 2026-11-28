@@ -1,0 +1,106 @@
+# Blueprint do Render: descreve os dois servicos do PlanIQ de uma vez.
+#
+# O front NAO esta aqui - ele vai para a Vercel (ver CLAUDE.md, secao Deploy).
+# O banco tambem nao: e o Neon, criado a parte, porque o Postgres gratis do
+# Render e APAGADO depois de 30 dias.
+#
+# Nenhum segredo neste arquivo. Todo envVar sensivel esta como "sync: false",
+# o que faz o Render pedir o valor no painel em vez de ler daqui - o
+# repositorio e publico.
+
+services:
+  # -------------------------------------------------------------------------
+  # API em Spring Boot
+  # -------------------------------------------------------------------------
+  - type: web
+    name: planiq-api
+    runtime: docker
+    plan: free
+    region: virginia            # mesma regiao do Neon, para a latencia do JDBC
+    dockerfilePath: ./BackEnd/Dockerfile
+    dockerContext: ./BackEnd
+    healthCheckPath: /api/health   # rota publica no SecurityConfig (permitAll)
+    envVars:
+      # --- Neon: os mesmos nomes que o servico Python usa -------------------
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_NAME
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSLMODE
+        value: require          # o Neon recusa conexao sem TLS
+
+      # --- Chave que assina o JWT ------------------------------------------
+      # Obrigatoria e sem default: sem ela a aplicacao nao sobe.
+      # Gere com: openssl rand -base64 48
+      - key: JWT_SECRET
+        sync: false
+
+      # --- ETL em Python ----------------------------------------------------
+      # Preencher no painel com a URL do servico planiq-etl + o caminho /etl:
+      #   https://planiq-etl.onrender.com/etl
+      # Nao usamos fromService aqui porque ele entrega so o host, sem o /etl.
+      - key: ETL_URL
+        sync: false
+      # Tem de ser IGUAL ao ETL_API_KEY do planiq-etl.
+      - key: ETL_KEY
+        sync: false
+
+      # --- Front publicado na Vercel, sem "/" no fim ------------------------
+      - key: CORS_ORIGINS
+        sync: false
+
+      # --- ADMIN criado na primeira subida (opcional) -----------------------
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+
+      # Timeout largo de proposito: cobre o cold start do servico Python.
+      - key: ETL_TIMEOUT_SECONDS
+        value: "180"
+
+  # -------------------------------------------------------------------------
+  # ETL / Ciencia de Dados em Python (FastAPI)
+  # -------------------------------------------------------------------------
+  # Grava no banco direto, via SQLAlchemy - por isso recebe as DB_* tambem.
+  #
+  # O startCommand abaixo tem precedencia sobre o analytics-python/Procfile,
+  # que fica inerte neste deploy. O Procfile continua util para rodar local
+  # e em outras plataformas - mas se mudar um, mude o outro.
+  - type: web
+    name: planiq-etl
+    runtime: python
+    plan: free
+    region: virginia
+    rootDir: analytics-python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /saude
+    envVars:
+      # Fixa a versao: sem isso o Render usa a mais recente, e numpy/scipy/
+      # pandas podem nao ter wheel pronta para ela - o pip tenta compilar do
+      # zero e o build estoura.
+      - key: PYTHON_VERSION
+        value: "3.12"
+
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_NAME
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSLMODE
+        value: require
+      # Conferida contra o header X-ETL-Key que o Java manda.
+      - key: ETL_API_KEY
+        sync: false
