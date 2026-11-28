@@ -37,11 +37,11 @@
     <div class="border-t border-[#172B5A] px-3 py-4">
       <div class="flex items-center gap-3 rounded-lg px-2 py-2">
         <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-sm font-semibold text-white">
-          A
+          {{ inicial() }}
         </div>
         <div class="min-w-0 flex-1">
-          <p class="truncate text-sm font-semibold text-white">Admin</p>
-          <p class="truncate text-xs text-[#5B80B8]">admin@planiq.io</p>
+          <p class="truncate text-sm font-semibold text-white">{{ auth.usuario?.nome || 'Visitante' }}</p>
+          <p class="truncate text-xs text-[#5B80B8]">{{ auth.usuario?.email || '—' }}</p>
         </div>
         <button type="button" @click="sair" title="Sair"
           class="flex h-8 w-8 flex-shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#8AA0C7] transition-colors duration-200 hover:bg-red-500/10 hover:text-red-300">
@@ -55,9 +55,11 @@
 <script setup>
 import { h } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '../store/authStore'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 
 function criarIcone(path) {
   return {
@@ -105,7 +107,13 @@ function isActive(path) {
   return route.path === path
 }
 
+// Limpa o token antes de navegar: so trocar de rota deixaria a sessao viva no
+// localStorage, e a guarda de rota devolveria a pessoa ao painel.
 function sair() {
-  router.push('/')
+  auth.sair()
+  router.push('/login')
 }
+
+// Inicial do nome para o circulo do rodape ("Nicolas" -> "N").
+const inicial = () => (auth.usuario?.nome || '?').charAt(0).toUpperCase()
 </script>

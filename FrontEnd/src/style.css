@@ -4,3 +4,18 @@ html,
 body {
   overflow-x: hidden;
 }
+
+/*
+  O Chrome pinta os campos preenchidos pelo gerenciador de senhas com um fundo
+  claro proprio, que ignora as classes do Tailwind e deixa o input cinza no
+  meio do tema escuro. Nao existe propriedade para desligar isso: a saida e
+  cobrir o fundo com uma sombra interna da cor do campo e fixar a cor do texto.
+*/
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #e8f0fe;
+  -webkit-box-shadow: 0 0 0 1000px #020818 inset;
+  caret-color: #e8f0fe;
+  transition: background-color 9999s ease-in-out 0s;
+}
