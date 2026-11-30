@@ -2,11 +2,11 @@
 
 Serviço de **ETL e estatística** do PlanIQ. Recebe do back-end Java as linhas da planilha já validadas, **limpa e padroniza** os dados, **calcula as estatísticas** da carteira, **escreve as análises em português** e **grava tudo no PostgreSQL**. O dashboard do front-end exibe exatamente o que este serviço gravou.
 
-| | Local |
-|---|---|
-| Health check | http://localhost:8000/saude |
-| Swagger UI (testar as rotas) | http://localhost:8000/docs |
-| ReDoc (especificação) | http://localhost:8000/redoc |
+| | Produção | Local |
+|---|---|---|
+| Health check | https://planiq-etl.onrender.com/saude | http://localhost:8000/saude |
+| Swagger UI (testar as rotas) | https://planiq-etl.onrender.com/docs | http://localhost:8000/docs |
+| ReDoc (especificação) | https://planiq-etl.onrender.com/redoc | http://localhost:8000/redoc |
 
 [← Voltar ao README geral](../README.md)
 
@@ -385,11 +385,11 @@ Copie `.env.example` para `.env` (o `.env` está no `.gitignore`) e preencha:
 
 | Variável | Padrão se vazia | Descrição |
 |---|---|---|
-| `DB_HOST` | `localhost` | Servidor do banco (Azure: `SERVIDOR.postgres.database.azure.com`; Neon: o host da string de conexão) |
+| `DB_HOST` | `localhost` | Servidor do banco (no Neon, o host da string de conexão: `ep-xxxx.us-east-1.aws.neon.tech`) |
 | `DB_PORT` | `5432` | Porta |
 | `DB_NAME` | `planiq` | Nome do banco (o mesmo do Java) |
 | `DB_USER` / `DB_PASSWORD` | `planiq` / `planiq123` | Credenciais |
-| `DB_SSLMODE` | `prefer` | Use `require` para Azure e Neon |
+| `DB_SSLMODE` | `prefer` | Use `require` no Neon — ele recusa conexão sem TLS |
 | `ETL_API_KEY` | vazio (sem chave) | Chave exigida em `X-ETL-Key`; deve ser igual ao `ETL_KEY` do Java |
 
 `config.py` monta a URL `postgresql+psycopg://USUARIO:SENHA@HOST:PORTA/BANCO?sslmode=...` com `sqlalchemy.engine.URL.create`, que escapa caracteres especiais da senha.

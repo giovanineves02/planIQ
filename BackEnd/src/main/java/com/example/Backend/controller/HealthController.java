@@ -7,7 +7,8 @@ import java.util.Map;
 
 /**
  * GET /api/health - publico. Responde {"status":"ok"} quando a API subiu.
- * E o endereco usado para conferir o deploy na Azure.
+ * E o endereco usado para conferir o deploy: e o healthCheckPath declarado no
+ * render.yaml, e o Render o consulta para saber se o servico subiu.
  */
 @RestController
 public class HealthController {

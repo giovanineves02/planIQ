@@ -14,8 +14,8 @@ import org.springframework.stereotype.Component;
 /**
  * Cria o administrador na primeira vez que a API sobe.
  *
- * Os dados vem das variaveis ADMIN_EMAIL e ADMIN_PASSWORD (na Azure, em
- * "Variaveis de ambiente"). Assim o banco novo da nuvem ja nasce com alguem
+ * Os dados vem das variaveis ADMIN_EMAIL e ADMIN_PASSWORD (no Render, em
+ * "Environment"). Assim o banco novo da nuvem ja nasce com alguem
  * capaz de entrar, sem senha escrita no codigo. Se o e-mail ja existe, nada
  * muda - reiniciar o app nao troca a senha de ninguem.
  */

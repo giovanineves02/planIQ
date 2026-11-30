@@ -4,19 +4,24 @@
 # Usado quando a aplicacao sobe com o perfil "local":
 #   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
 
-# --- Azure Database for PostgreSQL ---------------------------------------
-# DB_HOST: o "Server name" do portal do Azure (o mesmo que aparece no DBeaver).
-DB_HOST=seuservidor.postgres.database.azure.com
+# --- PostgreSQL (Neon) ----------------------------------------------------
+# DB_HOST: o host da "Connection string" do painel do Neon. Um PostgreSQL
+# local tambem serve para desenvolver (DB_HOST=localhost, DB_SSLMODE=prefer).
+DB_HOST=ep-SEU-PROJETO.us-east-1.aws.neon.tech
 DB_PORT=5432
 
-# DB_NAME: o banco da aplicacao. Crie no DBeaver com:  CREATE DATABASE planiq;
-DB_NAME=planiq
+# DB_NAME: o banco da aplicacao. No Neon o padrao e "neondb"; num Postgres
+# local, crie no DBeaver com:  CREATE DATABASE planiq;
+DB_NAME=neondb
 
-# DB_USER: no Flexible Server e so o nome, SEM @servidor.
+# DB_USER: o usuario da connection string (no Neon, algo como neondb_owner).
 DB_USER=COLOQUE_AQUI_O_USUARIO
 
 # DB_PASSWORD: a senha desse usuario do banco.
 DB_PASSWORD=COLOQUE_AQUI_A_SENHA
+
+# DB_SSLMODE: o Neon recusa conexao sem TLS. Num Postgres local, use "prefer".
+DB_SSLMODE=require
 
 # --- Chave que assina o token JWT ----------------------------------------
 # Ja gerada (48 bytes aleatorios em base64). Nao precisa trocar.

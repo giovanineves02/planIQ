@@ -1,4 +1,4 @@
-"""Testa a conexão com o PostgreSQL do Azure: python testar_conexao.py"""
+"""Testa a conexão com o PostgreSQL (Neon): python testar_conexao.py"""
 from sqlalchemy import text  # import: text escreve SQL
 
 from banco import criar_engine  # import: abre a conexão (usa o .env)
@@ -13,5 +13,5 @@ try:  # tenta conectar
         except Exception:  # a tabela ainda não existe
             print("As tabelas ainda não foram criadas. Rode o backend uma vez (mvn spring-boot:run) e teste de novo.")  # explica o que fazer
 except Exception as erro:  # se não conectou:
-    print("Não conectou. Confira o .env e o firewall do Azure (seu IP precisa estar liberado).")  # dica de onde olhar
+    print("Não conectou. Confira o .env: host, usuário, senha e DB_SSLMODE=require (o Neon exige TLS).")  # dica de onde olhar
     print("Detalhe:", str(erro).splitlines()[0])  # mostra só a primeira linha do erro
