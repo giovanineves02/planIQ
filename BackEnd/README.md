@@ -2,10 +2,10 @@
 
 API REST do PlanIQ em **Spring Boot**. É a camada de **segurança e de regras de negócio**: identifica quem está chamando, decide o que cada pessoa pode fazer, valida de novo tudo o que chega do navegador e entrega as linhas aprovadas ao serviço de análise em Python.
 
-| | Endereço |
-|---|---|
-| Health check | http://localhost:8080/api/health |
-| Local | http://localhost:8080/api |
+| | Produção | Local |
+|---|---|---|
+| Raiz da API | https://planiq-api.onrender.com/api | http://localhost:8080/api |
+| Health check | https://planiq-api.onrender.com/api/health | http://localhost:8080/api/health |
 
 [← Voltar ao README geral](../README.md)
 
@@ -40,7 +40,7 @@ API REST do PlanIQ em **Spring Boot**. É a camada de **segurança e de regras d
 | Spring Data JPA + Hibernate | via Boot 4.1 | Entidades, repositórios e criação das tabelas (`ddl-auto=update`) |
 | Bean Validation (Jakarta Validation) | via `spring-boot-starter-validation` | `@NotBlank`, `@Email`, `@Pattern`, `@Positive` nos DTOs |
 | Auth0 **java-jwt** | 4.5.0 | Gera e confere o token JWT (HMAC-SHA256) |
-| Driver JDBC PostgreSQL | via Boot 4.1 | Conexão com o PostgreSQL (Azure Database for PostgreSQL ou Neon) |
+| Driver JDBC PostgreSQL | via Boot 4.1 | Conexão com o PostgreSQL (Neon em produção) |
 | Maven Wrapper (`mvnw`) | Maven 3.9 | Build sem instalar o Maven |
 
 > **Biblioteca JWT:** o projeto usa a **java-jwt da Auth0** (`com.auth0:java-jwt`), não a JJWT. As duas cumprem o mesmo papel (assinar e validar tokens); a escolha não muda o formato do token.
@@ -438,7 +438,7 @@ O `application.properties` não tem nenhum segredo: todos os valores vêm de var
 |---|---|---|---|
 | `DB_URL` | não* | montada com as três abaixo | URL JDBC completa, ex.: `jdbc:postgresql://SERVIDOR:5432/planiq?sslmode=require` |
 | `DB_HOST` / `DB_PORT` / `DB_NAME` | não* | `localhost` / `5432` / `planiq` | Usadas quando `DB_URL` não existe |
-| `DB_SSLMODE` | não | `require` | Azure e Neon exigem conexão criptografada |
+| `DB_SSLMODE` | não | `require` | O Neon exige conexão criptografada; num PostgreSQL local use `prefer` |
 | `DB_USER` / `DB_PASSWORD` | **sim** | | Credenciais do banco |
 | `JWT_SECRET` | **sim** | | Segredo do token. Gere com `openssl rand -base64 48` |
 | `JWT_EXPIRATION_MINUTES` | não | `120` | Validade do token |
@@ -454,7 +454,7 @@ O `application.properties` não tem nenhum segredo: todos os valores vêm de var
 
 **Banco Neon:** o painel mostra `postgresql://USUARIO:SENHA@HOST/BANCO?sslmode=require&channel_binding=require`. Para o Java, separe as partes: `DB_URL=jdbc:postgresql://HOST/BANCO?sslmode=require`, `DB_USER=USUARIO`, `DB_PASSWORD=SENHA` (sem `channel_binding`).
 
-**Azure Database for PostgreSQL:** `DB_HOST` é o "Server name" do portal; `DB_USER` é só o nome, sem `@servidor`; libere o IP de quem conecta no firewall do servidor.
+Ou, equivalente e preferível em produção, informe o trio `DB_HOST`/`DB_PORT`/`DB_NAME` em vez de `DB_URL`: são os mesmos nomes que o serviço Python lê, então um único conjunto de variáveis serve aos dois serviços.
 
 ---
 

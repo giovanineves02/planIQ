@@ -1,5 +1,5 @@
 # ============================================================================
-# banco.py — etapa de CARGA: grava no PostgreSQL (Azure) os clientes, os contratos
+# banco.py — etapa de CARGA: grava no PostgreSQL (Neon) os clientes, os contratos
 # e o JSON c/ as estatísticas.
 #
 # Obs: SQLAlchemy e SQL não são das aulas de Ciência de Dados. Esse arquivo só existe
@@ -16,7 +16,8 @@ from config import database_url                     # endereço do banco (vem do
 
 
 def criar_engine():
-    # Abre a "porta" de conexão com o Azure. pool_pre_ping testa a conexão antes de usar
+    # Abre a "porta" de conexão com o banco. pool_pre_ping testa a conexão antes de
+    # usar - importante no Neon, que suspende o servidor depois de ~5 min sem uso
     return create_engine(database_url(), pool_pre_ping=True)
 
 

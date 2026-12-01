@@ -9,7 +9,7 @@ O que não é da aula (API e banco) está separado e marcado.
 
 - **E (Extrair):** o backend (Spring) manda as linhas da planilha em JSON. Quem recebe é o `api.py`.
 - **T (Transformar):** eu limpo e padronizo (`limpeza.py`), calculo as estatísticas (`analise.py`) e escrevo as frases (`insights.py`).
-- **L (Carregar):** eu gravo tudo no PostgreSQL do Azure (`banco.py`).
+- **L (Carregar):** eu gravo tudo no PostgreSQL (`banco.py`).
 
 Para estudar sem banco e sem API, existe o `estudo.py`: ele lê a planilha de exemplo
 (`amostras/clientes.csv`), mostra os números no terminal e desenha os gráficos.
@@ -242,7 +242,7 @@ A planilha `amostras/clientes.csv` tem 33 clientes fictícios, alguns escritos d
   1. `banco.reservar_lote` marca o lote como PROCESSANDO (se ele não estava esperando, para);
   2. `tratar(linhas)` → limpeza;
   3. `calcular(res, recebidas)` → estatísticas;
-  4. `banco.gravar_resultado(...)` → grava no Azure;
+  4. `banco.gravar_resultado(...)` → grava no banco;
   5. se acontecer qualquer erro (`except Exception`), o `traceback.print_exc()` mostra o erro completo no terminal e o lote é marcado como ERRO.
 
 ---
@@ -255,7 +255,7 @@ Essas partes só existem para o sistema funcionar de verdade (o Spring conversar
 
 - `FastAPI` cria a API. Ligo com `uvicorn api:app --port 8000`.
 - `class Pedido(BaseModel)` → descreve o JSON que o Spring manda: `loteId`, `recebidas` e `linhas`.
-- `pegar_conexao()` → abre a conexão com o Azure só uma vez (`global conexao` usa a variável de fora da função).
+- `pegar_conexao()` → abre a conexão com o banco só uma vez (`global conexao` usa a variável de fora da função).
 - `GET /saude` → responde `{"status": "ok"}` para saber se a API está ligada.
 - `POST /etl` → confere a chave `X-ETL-Key` (se tiver uma no `.env`), chama `processar_lote` e responde 200 (deu certo), 401 (chave errada), 422 (sem linhas) ou 500 (erro no ETL).
 - `POST /testar` → recebe a lista de clientes (como o `amostras/clientes.json`), calcula e devolve o resultado **sem gravar no banco**.
@@ -274,11 +274,11 @@ Essas partes só existem para o sistema funcionar de verdade (o Spring conversar
 
 ### config.py
 
-- Lê o `.env` com `load_dotenv` e monta o endereço do banco com `URL.create` (usuário, senha, servidor, porta, nome do banco e `sslmode=require`, que o Azure exige).
+- Lê o `.env` com `load_dotenv` e monta o endereço do banco com `URL.create` (usuário, senha, servidor, porta, nome do banco e `sslmode=require`, que o Neon exige).
 
 ### testar_conexao.py
 
-- Roda `SELECT version()` para ver se conectou no Azure e conta quantos lotes existem.
+- Roda `SELECT version()` para ver se conectou no banco e conta quantos lotes existem.
 
 ### .env.example e .gitignore
 

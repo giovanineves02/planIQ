@@ -1,6 +1,6 @@
 # ============================================================================
 # api.py — a "porta de entrada" do Python: transforma o ETL numa API (FastAPI).
-# O Spring chama POST /etl mandando o JSON do lote; o Python limpa, calcula e grava no Azure.
+# O Spring chama POST /etl mandando o JSON do lote; o Python limpa, calcula e grava no banco.
 # Como ligar:  uvicorn api:app --port 8000   (documentação automática em http://localhost:8000/docs)
 #
 # Obs: FastAPI e Pydantic não são das aulas de Ciência de Dados. Eles só existem aqui
@@ -15,13 +15,13 @@ from fastapi import FastAPI, Header, HTTPException  # cria a API e devolve erros
 from pydantic import BaseModel                      # descreve o formato do JSON que chega
 
 import config                                       # carrega o .env (senha do banco, chave)
-import banco                                        # conexão com o Azure
+import banco                                        # conexão com o banco
 from limpeza import tratar
 from analise import calcular
 from main import processar_lote
 
 app = FastAPI(title="PlanIQ — ETL em Python")
-conexao = None                                      # conexão com o Azure (criada no 1o uso)
+conexao = None                                      # conexão com o banco (criada no 1o uso)
 
 
 class Pedido(BaseModel):
@@ -32,7 +32,7 @@ class Pedido(BaseModel):
 
 
 def pegar_conexao():
-    # Abre a conexão com o Azure só uma vez e reaproveita depois
+    # Abre a conexão com o banco só uma vez e reaproveita depois
     global conexao                                  # usa a variável de fora da função
     if conexao is None:
         conexao = banco.criar_engine()
@@ -44,7 +44,7 @@ def saude():
     return {"status": "ok"}
 
 
-@app.post("/etl")                                   # POST /etl: processa o lote e grava no Azure
+@app.post("/etl")                                   # POST /etl: processa o lote e grava no banco
 def etl(pedido: Pedido, x_etl_key: str | None = Header(default=None)):
     chave = os.getenv("ETL_API_KEY", "").strip()    # chave combinada com o Spring
     if chave != "" and x_etl_key != chave:

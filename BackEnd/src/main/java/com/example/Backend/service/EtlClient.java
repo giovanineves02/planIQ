@@ -18,8 +18,9 @@ import java.util.Map;
  *   corpo: { "loteId": 1, "recebidas": 33, "linhas": [ {...}, ... ] }
  *
  * A chave precisa ser igual ao ETL_API_KEY do Python, senao ele responde 401.
- * O timeout de leitura e longo de proposito: no plano gratis da Azure o Python
- * pode estar "dormindo" e leva alguns segundos para acordar na primeira chamada.
+ * O timeout de leitura e longo de proposito: no plano gratis do Render o Python
+ * dorme depois de 15 min sem trafego e leva perto de 50 s para acordar na
+ * primeira chamada - com o banco suspenso, mais um pouco.
  */
 @Component
 public class EtlClient {

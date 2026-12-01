@@ -11,14 +11,14 @@ load_dotenv(Path(__file__).resolve().parent / ".env")   # lê o arquivo .env que
 def database_url() -> URL:                                     # função: devolve o endereço de conexão com o banco
     """Monta o endereço do banco com as variáveis DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD e DB_SSLMODE.
 
-    No Azure Database for PostgreSQL use DB_SSLMODE=require.
+    No Neon use DB_SSLMODE=require (ele recusa conexao sem TLS).
     """
     return URL.create(                                         # monta o endereço do PostgreSQL
         "postgresql+psycopg",                                  # driver: psycopg (conversa com o PostgreSQL)
         username=(os.getenv("DB_USER") or "planiq"),                  # usuário (do .env)
         password=(os.getenv("DB_PASSWORD") or "planiq123"),           # senha (do .env)
-        host=(os.getenv("DB_HOST") or "localhost"),                # servidor (no Azure termina com .postgres.database.azure.com)
+        host=(os.getenv("DB_HOST") or "localhost"),                # servidor (no Neon termina com .aws.neon.tech)
         port=int((os.getenv("DB_PORT") or "5432")),                # porta padrão do PostgreSQL
         database=(os.getenv("DB_NAME") or "planiq"),          # nome do banco
-        query={"sslmode": (os.getenv("DB_SSLMODE") or "prefer")},  # sslmode=require: conexão criptografada (o Azure exige)
+        query={"sslmode": (os.getenv("DB_SSLMODE") or "prefer")},  # sslmode=require: conexão criptografada (o Neon exige)
     )                                                          # fecha o bloco

@@ -8,7 +8,7 @@ import traceback                    # mostra o erro completo no terminal
 
 from limpeza import tratar          # limpa e padroniza (limpeza.py)
 from analise import calcular        # calcula as estatísticas (analise.py)
-import banco                        # grava no PostgreSQL do Azure (banco.py)
+import banco                        # grava no PostgreSQL (banco.py)
 
 
 def processar_lote(engine, lote_id, linhas, recebidas):
