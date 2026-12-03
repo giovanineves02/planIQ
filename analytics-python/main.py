@@ -27,7 +27,8 @@ def processar_lote(engine, lote_id, linhas, recebidas):
         resultado = calcular(res, recebidas)        # estatísticas e frases
 
         # Apresentação dos resultados (grava no banco)
-        banco.gravar_resultado(engine, lote_id, res["tratado"], resultado, len(res["rejeitadas"]))
+        banco.gravar_resultado(engine, lote_id, res["tratado"], resultado,
+                               len(res["rejeitadas"]), len(res["ajustes"]))
         print("Lote", lote_id, "processado.")
         return True
     except Exception as erro:                       # qualquer erro: avisa e marca ERRO no lote

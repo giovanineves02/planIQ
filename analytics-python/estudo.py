@@ -21,15 +21,23 @@ linhas = dados.to_dict("records")   # vira uma lista de dicionários (uma linha 
 # Processamento dos dados
 res = tratar(linhas)                # limpeza
 resultado = calcular(res, len(linhas))  # estatísticas
-tabela = res["tratado"]             # DICT de listas c/ os clientes limpos
+gravadas = res["tratado"]           # DICT de listas c/ TODOS os clientes limpos
+# "analisavel" só traz quem tem faturamento preenchido: a linha incompleta é
+# gravada em vez de recusada (ver limpeza.py), e None não entra em conta de
+# numpy - np.array([None, 1.0]) / 1000 levanta TypeError
+tabela = res["analisavel"]
 faturamento = np.array(tabela["faturamento_anual"]) / 1000   # em R$ mil (fica mais fácil de ler)
 
 # Apresentação dos resultados
 print("Linhas lidas: ", len(linhas))
-print("Linhas válidas: ", len(tabela["codigo_cliente"]))
+print("Clientes gravados: ", len(gravadas["codigo_cliente"]))
+print("Com faturamento (entram nas contas): ", len(tabela["codigo_cliente"]))
 print("Linhas recusadas:")
 for linha in res["rejeitadas"]:
     print("   linha", linha["linha"], "-", linha["motivo"])
+print("Linhas ajustadas:")
+for linha in res["ajustes"]:
+    print("   linha", linha["linha"], "-", linha["ajuste"])
 
 resumo = resultado["resumo"]
 print("\n--- Medidas resumo do faturamento ---")

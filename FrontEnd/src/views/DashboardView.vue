@@ -397,7 +397,12 @@ const qualidade = computed(() => {
 
   return [
     { label: 'linhas recebidas', valor: numero(q.linhasRecebidas) },
-    { label: 'linhas válidas', valor: numero(q.linhasValidas) },
+    { label: 'clientes gravados', valor: numero(q.linhasGravadas ?? q.linhasValidas) },
+    // Entrou na base, mas com algum campo vazio (nível fora de A/B/C, data
+    // impossível, faturamento em branco). Antes a linha era recusada.
+    { label: 'linhas ajustadas', valor: numero(q.linhasAjustadas) },
+    // Só quem tem faturamento entra nas médias - ver so_analisaveis no Python.
+    { label: 'linhas analisadas', valor: numero(q.linhasAnalisadas ?? q.linhasValidas) },
     { label: 'linhas recusadas', valor: numero(q.linhasInvalidas) },
     { label: 'segmentos corrigidos', valor: numero(q.correcoesSegmento) },
     { label: 'nomes corrigidos', valor: numero(q.correcoesConsultor) }

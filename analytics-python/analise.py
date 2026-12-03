@@ -162,7 +162,17 @@ def agrupar(tabela, coluna, nome):
 
 def por_mes(tabela):
     # Contratações por mês, incluindo os meses sem nenhuma contratação
-    datas = tabela["data_contratacao"]
+    #
+    # Tira as datas vazias antes do min/max: a data inválida não recusa mais a
+    # linha (o cliente entra sem ela), e min([data, None]) levanta TypeError.
+    datas = []
+    for valor in tabela["data_contratacao"]:
+        if valor is not None:
+            datas.append(valor)
+
+    if len(datas) == 0:                     # nenhuma data: não há linha do tempo
+        return []
+
     primeira = min(datas)
     ultima = max(datas)
 
@@ -276,9 +286,49 @@ def maiores_clientes(tabela, quantidade):
 # ---------------------------------------------------------------- função principal
 def calcular(res, linhas_recebidas):
     # Entrada de dados
-    tabela = res["tratado"]
+    #
+    # "analisavel" (e não "tratado") porque só o faturamento preenchido entra
+    # nas contas - ver so_analisaveis() no limpeza.py. "tratado" é o que foi
+    # gravado no banco, e pode ter cliente sem faturamento.
+    tabela = res["analisavel"]
+    gravadas = len(res["tratado"]["codigo_cliente"])
+
+    if gravadas == 0:
+        raise ValueError("Nenhuma linha da planilha tem código de cliente.")
+
+    qualidade = {"linhasRecebidas": int(linhas_recebidas),
+                 "linhasGravadas": gravadas,
+                 "linhasAnalisadas": len(tabela["codigo_cliente"]),
+                 "linhasAjustadas": len(res["ajustes"]),
+                 "linhasValidas": gravadas,         # nome antigo, mantido p/ o front
+                 "linhasInvalidas": int(linhas_recebidas) - gravadas,
+                 "correcoesSegmento": res["padronizacoes"]["segmento"],
+                 "correcoesConsultor": res["padronizacoes"]["consultor"],
+                 "correcoesNivel": res["padronizacoes"]["nivel_cliente"],
+                 "segmentosOriginais": res["segmentos_originais"],
+                 "ajustes": res["ajustes"][0:50],   # o JSON do lote não precisa de mais
+                 "avisos": res["avisos"]}
+
+    # Clientes gravados, mas nenhum com faturamento: não há estatística possível
+    # (média de lista vazia é NaN e np.percentile levanta erro). Mesmo assim o
+    # lote é gravado - os clientes entram na base e a tela explica o que faltou,
+    # em vez de o upload inteiro virar erro por causa de uma coluna.
     if len(tabela["codigo_cliente"]) == 0:
-        raise ValueError("Não há clientes válidos para calcular estatísticas.")
+        return {"geradoEm": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "resumo": {"totalClientes": 0, "faturamentoTotal": None, "media": None,
+                           "mediana": None, "desvioPadrao": None, "minimo": None,
+                           "maximo": None, "q1": None, "q3": None,
+                           "segmentoMaisFrequente": None, "nivelMaisFrequente": None,
+                           "servicoMaisContratado": None, "mediaServicosPorCliente": None,
+                           "coeficienteVariacao": None, "consultores": 0},
+                "porSegmento": [], "porNivel": [], "porConsultor": [], "porServico": [],
+                "porMes": [], "correlacao": None, "boxplot": None, "histograma": None,
+                "intervaloConfianca": None, "topClientes": [],
+                "qualidade": qualidade,
+                "insights": ["Nenhuma linha trouxe faturamento preenchido, então não houve "
+                             "cálculo estatístico. Os clientes foram gravados: preencha a "
+                             "coluna de faturamento e envie a planilha de novo."]}
+
     fat = tabela["faturamento_anual"]
 
     # Processamento dos dados
@@ -314,15 +364,6 @@ def calcular(res, linhas_recebidas):
               "mediaServicosPorCliente": arredondar(np.mean(tabela["qtd_servicos"])),
               "coeficienteVariacao": cv,
               "consultores": len(np.unique(tabela["consultor"]))}
-
-    qualidade = {"linhasRecebidas": int(linhas_recebidas),
-                 "linhasValidas": len(fat),
-                 "linhasInvalidas": int(linhas_recebidas) - len(fat),
-                 "correcoesSegmento": res["padronizacoes"]["segmento"],
-                 "correcoesConsultor": res["padronizacoes"]["consultor"],
-                 "correcoesNivel": res["padronizacoes"]["nivel_cliente"],
-                 "segmentosOriginais": res["segmentos_originais"],
-                 "avisos": res["avisos"]}
 
     frases = gerar_insights(resumo, blocos_segmento, blocos_nivel, blocos_consultor,
                             blocos_servico, blocos_mes, corr, caixa, ic)

@@ -13,7 +13,12 @@ from datetime import date           # date: tipo "data" do Python
 COLUNAS = ["codigo_cliente", "nome_cliente", "consultor", "segmento",
            "nivel_cliente", "faturamento_anual", "servicos_contratados",
            "data_contratacao", "cidade", "uf"]      # as 10 colunas da planilha
-OBRIGATORIAS = COLUNAS[0:8]         # as 8 primeiras são obrigatórias (cidade e uf não)
+# Só o código é obrigatório: é a chave que identifica o cliente. Todo o resto
+# pode faltar - a linha entra com o campo vazio e o que faltou vai no relatório
+# de ajustes. Antes as 8 primeiras colunas eram obrigatórias e a linha era
+# recusada sem nenhuma delas, o que recusava justamente a planilha preenchida à
+# mão que o PlanIQ existe para tratar.
+OBRIGATORIA = "codigo_cliente"
 
 # Dicionário: jeito que a pessoa escreveu (simplificado) -> nome oficial
 # É a MESMA lista do uploadStore.js (front) e do ClienteValidacaoService (Java):
@@ -180,6 +185,7 @@ def tratar(linhas):
               "faturamento_anual": [], "servicos": [], "qtd_servicos": [],
               "data_contratacao": [], "mes": [], "cidade": [], "uf": []}
     rejeitadas = []                         # linhas recusadas (c/ o motivo)
+    ajustes = []                            # linhas aceitas, mas c/ campo vazio/arrumado
     padronizacoes = {"segmento": 0, "consultor": 0, "nivel_cliente": 0}   # contadores
     segmentos_originais = []                # "como estava escrito" -> "como ficou"
     codigos_vistos = []                     # p/ achar código repetido
@@ -239,34 +245,76 @@ def tratar(linhas):
             if not vazio(antes) and str(antes) != str(depois):
                 padronizacoes[coluna] = padronizacoes[coluna] + 1
 
-        # Passo 5: validação (anota os motivos de recusa)
-        valores = {"codigo_cliente": codigo, "nome_cliente": nome, "consultor": consultor,
-                   "segmento": segmento, "nivel_cliente": nivel,
-                   "faturamento_anual": faturamento, "servicos_contratados": servicos,
-                   "data_contratacao": data}
-        motivos = []
-        for coluna in OBRIGATORIAS:
-            if valores[coluna] is None or valores[coluna] == []:
-                motivos.append(coluna + ": vazio ou inválido")
-        if segmento_original is not None and not segmento_reconhecido:
-            motivos.append("segmento: '" + segmento_original + "' não reconhecido")
+        # Passo 5: nível fora de A/B/C não recusa mais a linha - entra vazio
+        # ("não classificado"). O "D" da amostra é disso que se trata: inventar
+        # uma letra falsearia a análise por carteira, e perder o cliente por
+        # causa de uma letra errada é pior ainda.
         if nivel is not None and nivel not in NIVEIS:
-            motivos.append("nivel_cliente: '" + nivel + "' fora de A/B/C")
-        if faturamento is not None and faturamento < 0:
-            motivos.append("faturamento_anual: negativo")
-        if codigo is not None:
-            if codigo in codigos_vistos:
-                motivos.append("codigo_cliente: duplicado")
-            else:
-                codigos_vistos.append(codigo)
+            nivel_original = nivel
+            nivel = None
+        else:
+            nivel_original = None
 
-        # Passo 6: separa a linha boa da linha recusada
+        # Faturamento negativo não serve p/ analisar retorno: vira vazio
+        if faturamento is not None and faturamento < 0:
+            faturamento_negativo = faturamento
+            faturamento = None
+        else:
+            faturamento_negativo = None
+
+        # Passo 6: recusa só o que não dá p/ gravar.
+        #
+        # Antes esta etapa recusava a linha por QUALQUER campo obrigatório
+        # vazio, por segmento fora de uma lista de seis nomes e por nível fora
+        # de A/B/C. Mas o PlanIQ existe p/ tratar a planilha preenchida à mão:
+        # recusá-la por erro de digitação devolve à pessoa o problema que o
+        # sistema deveria resolver. Agora sobra o que impede a gravação:
+        #   - sem código: é a chave que identifica o cliente;
+        #   - código repetido: a 2a ocorrência inflaria o faturamento total.
+        motivos = []
+        if codigo is None:
+            motivos.append("codigo_cliente: vazio (é a chave do cliente)")
+        elif codigo in codigos_vistos:
+            motivos.append("codigo_cliente: duplicado")
+        else:
+            codigos_vistos.append(codigo)
+
         if len(motivos) > 0:
             # Aqui temos uma linha recusada !!!
             rejeitadas.append({"linha": numero_linha, "codigo_cliente": codigo,
                                "nome_cliente": nome, "motivo": " | ".join(motivos)})
         else:
             # Aqui temos uma linha OK !!! Adiciona no DICT
+            # A coluna nome é NOT NULL no banco: sem nome, o código faz as
+            # vezes dele (não inventa dado, só reusa a chave)
+            if nome is None:
+                nome = codigo
+
+            # Anota o que foi ajustado, p/ a tela dizer o que olhar na planilha
+            ajustes_da_linha = []
+            if consultor is None:
+                ajustes_da_linha.append("consultor vazio")
+            if segmento is None:
+                ajustes_da_linha.append("segmento vazio")
+            elif not segmento_reconhecido:
+                ajustes_da_linha.append("segmento '" + str(segmento_original) + "' é novo na base")
+            if nivel_original is not None:
+                ajustes_da_linha.append("nível '" + nivel_original + "' fora de A/B/C")
+            elif nivel is None:
+                ajustes_da_linha.append("nível vazio")
+            if faturamento_negativo is not None:
+                ajustes_da_linha.append("faturamento negativo")
+            elif faturamento is None:
+                ajustes_da_linha.append("faturamento vazio ou não numérico")
+            if len(servicos) == 0:
+                ajustes_da_linha.append("sem serviços contratados")
+            if data is None:
+                ajustes_da_linha.append("data de contratação vazia ou inválida")
+
+            if len(ajustes_da_linha) > 0:
+                ajustes.append({"linha": numero_linha, "codigo_cliente": codigo,
+                                "nome_cliente": nome, "ajuste": " | ".join(ajustes_da_linha)})
+
             tabela["linha"].append(numero_linha)
             tabela["codigo_cliente"].append(codigo)
             tabela["nome_cliente"].append(nome)
@@ -278,7 +326,8 @@ def tratar(linhas):
             tabela["servicos"].append(servicos)
             tabela["qtd_servicos"].append(len(servicos))
             tabela["data_contratacao"].append(data)
-            tabela["mes"].append(str(data)[0:7])    # "2025-01-15" -> "2025-01"
+            # str(None)[0:7] daria "None": mês só existe se a data existe
+            tabela["mes"].append(str(data)[0:7] if data is not None else None)
             tabela["cidade"].append(cidade)
             tabela["uf"].append(uf)
 
@@ -295,13 +344,63 @@ def tratar(linhas):
     segmentos_originais.sort(key=ordem_segmento)    # ordena por segmento e depois + ocorrências
 
     # Apresentação dos resultados (devolve tudo num DICT)
-    return {"tratado": tabela,
+    return {"tratado": tabela,                      # TUDO que vai p/ o banco
+            "analisavel": so_analisaveis(tabela),   # só o que entra nas estatísticas
             "rejeitadas": rejeitadas,
+            "ajustes": ajustes,
             "padronizacoes": padronizacoes,
             "segmentos_originais": segmentos_originais,
             "avisos": []}
 
 
+# Rótulos p/ a análise. No banco o campo fica NULL (a coluna nivel tem só 1
+# caractere, "Não classificado" não caberia); aqui o texto entra no lugar do
+# None para o dashboard mostrar o grupo em vez de esconder o cliente.
+SEM_SEGMENTO = "Não informado"
+SEM_NIVEL = "Não classificado"
+SEM_CONSULTOR = "Não informado"
+
+
+def so_analisaveis(tabela):
+    """Sub-tabela com as linhas que dão p/ calcular estatística.
+
+    Agora que a linha incompleta é gravada em vez de recusada, a tabela do banco
+    tem None em faturamento, segmento, nível e consultor. As contas de analise.py
+    (sum, np.std, np.unique, moda) não funcionam com None misturado a número ou
+    texto - `sum([None, 1.0])` levanta TypeError e o ETL devolveria 500.
+
+    Então o corte é por faturamento: sem o valor não há média, mediana, boxplot
+    nem intervalo de confiança - é o número de que todo o resto depende. Os
+    campos de texto não excluem ninguém, só recebem um rótulo.
+
+    O cliente sem faturamento continua no banco e aparece na listagem; ele só
+    não entra nas médias, o que é o certo - entrar como zero puxaria a média
+    para baixo e responderia errado a pergunta do projeto ("qual segmento traz
+    mais retorno?").
+    """
+    saida = {}
+    for coluna in tabela:
+        saida[coluna] = []
+
+    for i in range(len(tabela["codigo_cliente"])):
+        if tabela["faturamento_anual"][i] is None:
+            continue
+
+        for coluna in tabela:
+            valor = tabela[coluna][i]
+            if valor is None:
+                if coluna == "segmento":
+                    valor = SEM_SEGMENTO
+                elif coluna == "nivel_cliente":
+                    valor = SEM_NIVEL
+                elif coluna == "consultor":
+                    valor = SEM_CONSULTOR
+            saida[coluna].append(valor)
+
+    return saida
+
+
 def ordem_segmento(item):
     # Critério de ordenação: nome do segmento (A-Z) e, no empate, mais ocorrências primeiro
-    return (item["padronizado"], -item["ocorrencias"])
+    # str(... or "") porque segmento vazio agora é None, e None não compara c/ texto
+    return (str(item["padronizado"] or ""), -item["ocorrencias"])
