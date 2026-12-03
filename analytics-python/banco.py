@@ -8,6 +8,7 @@
 
 # Carregamento das bibliotecas
 import json                                         # transforma DICT em texto JSON
+import os                                           # lê variáveis de ambiente (DB_HOST)
 from datetime import datetime, timezone             # data e hora
 
 from sqlalchemy import create_engine, text          # create_engine abre a conexão; text escreve SQL
@@ -18,7 +19,17 @@ from config import database_url                     # endereço do banco (vem do
 def criar_engine():
     # Abre a "porta" de conexão com o banco. pool_pre_ping testa a conexão antes de
     # usar - importante no Neon, que suspende o servidor depois de ~5 min sem uso
-    return create_engine(database_url(), pool_pre_ping=True)
+    conexao = {}
+
+    # Se o DB_HOST for o endereço "-pooler" do Neon, a conexão passa por um
+    # PgBouncer em modo transaction. Nesse modo o psycopg não pode reaproveitar
+    # prepared statements (a próxima consulta pode cair em outra conexão real, que
+    # não conhece o comando preparado) e o erro vem como "prepared statement
+    # already exists". prepare_threshold=None desliga esse reaproveitamento.
+    if "-pooler" in (os.getenv("DB_HOST") or ""):
+        conexao["prepare_threshold"] = None
+
+    return create_engine(database_url(), pool_pre_ping=True, connect_args=conexao)
 
 
 def agora_utc():
@@ -43,7 +54,7 @@ def marcar_erro(engine, lote_id, mensagem):
                      {"id": lote_id, "m": mensagem[0:480]})     # a coluna aceita até 480 letras
 
 
-def gravar_resultado(engine, lote_id, tabela, resultado, rejeitadas_etl):
+def gravar_resultado(engine, lote_id, tabela, resultado, rejeitadas_etl, ajustadas_etl=0):
     # Grava tudo numa transação só: ou grava o lote inteiro, ou nada muda
     with engine.begin() as conn:
         # Reprocessar o mesmo lote substitui o resultado anterior
@@ -64,6 +75,15 @@ def gravar_resultado(engine, lote_id, tabela, resultado, rejeitadas_etl):
 
         qtd_clientes = len(tabela["codigo_cliente"])
         for i in range(qtd_clientes):               # um cliente por vez
+            # Campo vazio agora chega aqui como None, porque a linha incompleta
+            # é gravada em vez de recusada (ver limpeza.py). Então todo valor
+            # opcional passa por um teste antes de ser cortado no tamanho da
+            # coluna - None[0:40] levantaria TypeError e derrubaria o lote todo.
+            consultor_nome = tabela["consultor"][i]
+            segmento = tabela["segmento"][i]
+            faturamento = tabela["faturamento_anual"][i]
+            cidade = tabela["cidade"][i]
+
             cliente_id = conn.execute(text("""
                 INSERT INTO cliente (lote_id, codigo_planiq, nome, consultor_id, segmento, nivel,
                                      faturamento_anual, cidade, uf)
@@ -72,11 +92,14 @@ def gravar_resultado(engine, lote_id, tabela, resultado, rejeitadas_etl):
             """), {"lote": lote_id,
                    "codigo": tabela["codigo_cliente"][i][0:60],         # corta no tamanho da coluna
                    "nome": tabela["nome_cliente"][i][0:255],
-                   "consultor": id_de("consultor", tabela["consultor"][i][0:120], consultores),
-                   "segmento": tabela["segmento"][i][0:40],
+                   # Sem consultor a coluna fica NULL, em vez de criar um
+                   # consultor chamado "None" na tabela consultor
+                   "consultor": id_de("consultor", consultor_nome[0:120], consultores)
+                                if consultor_nome is not None else None,
+                   "segmento": segmento[0:40] if segmento is not None else None,
                    "nivel": tabela["nivel_cliente"][i],
-                   "fat": round(tabela["faturamento_anual"][i], 2),
-                   "cidade": tabela["cidade"][i][0:120] if tabela["cidade"][i] is not None else None,
+                   "fat": round(faturamento, 2) if faturamento is not None else None,
+                   "cidade": cidade[0:120] if cidade is not None else None,
                    "uf": tabela["uf"][i]}).scalar_one()
 
             for nome_servico in tabela["servicos"][i]:      # um contrato p/ cada serviço
@@ -91,9 +114,11 @@ def gravar_resultado(engine, lote_id, tabela, resultado, rejeitadas_etl):
                           "VALUES (:l, :g, :r)"),
                      {"l": lote_id, "g": agora_utc(), "r": json.dumps(resultado, ensure_ascii=False)})
 
-        mensagem = "ETL concluído: " + str(qtd_clientes) + " clientes tratados"
+        mensagem = "ETL concluído: " + str(qtd_clientes) + " clientes gravados"
+        if ajustadas_etl > 0:
+            mensagem = mensagem + ", " + str(ajustadas_etl) + " com campo ajustado"
         if rejeitadas_etl > 0:
-            mensagem = mensagem + ", " + str(rejeitadas_etl) + " linhas recusadas na limpeza"
+            mensagem = mensagem + ", " + str(rejeitadas_etl) + " linhas sem código ou repetidas"
         conn.execute(text("UPDATE upload_lote SET status = 'PROCESSADO', mensagem = :m WHERE id = :id"),
                      {"id": lote_id, "m": mensagem + "."})
     print("Lote", lote_id, "gravado:", qtd_clientes, "clientes,",

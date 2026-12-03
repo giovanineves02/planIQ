@@ -73,18 +73,81 @@
         </aside>
       </div>
 
-      <!-- Aviso preventivo: o backend recusa o lote inteiro se não reconhecer
-           algum segmento, então é melhor avisar antes de enviar. -->
+      <!-- Cabeçalho que não casou. É o aviso mais útil da tela: quando uma
+           coluna obrigatória não é encontrada, todas as células dela chegam
+           vazias e a planilha parece inteira errada. -->
       <section
-        v-if="store.segmentosDesconhecidos.length"
+        v-if="store.colunasAusentes.length"
+        class="mt-4 rounded-xl border border-red-400/30 bg-red-500/10 p-6 sm:p-8"
+      >
+        <h3 class="text-sm font-semibold text-red-300">
+          {{ store.colunasAusentes.length === 1 ? 'Uma coluna não foi encontrada' : 'Colunas não encontradas' }}
+        </h3>
+        <p class="mt-2 text-sm leading-6 text-red-200/80">
+          Não achei no cabeçalho da planilha:
+          <span class="font-semibold text-red-100">{{ store.colunasAusentes.join(', ') }}</span>.
+          O sistema reconhece variações comuns de nome (“Código do Cliente”, “Nível”, “Faturamento”),
+          mas não esta. Renomeie a coluna na planilha ou avise a equipe para incluir o nome usado aqui.
+        </p>
+      </section>
+
+      <!-- Segmentos fora da lista de sinônimos: não é erro, só informação.
+           A linha vai para o banco com o nome como foi escrito. -->
+      <section
+        v-if="store.segmentosNovos.length"
+        class="mt-4 rounded-xl border border-[#1A3972] bg-[#081333]/90 p-6 sm:p-8"
+      >
+        <h3 class="text-sm font-semibold text-[#22D3EE]">Segmento novo na base</h3>
+        <p class="mt-2 text-sm leading-6 text-[#6E8DCE]">
+          Estes segmentos não estavam na lista conhecida e entraram como foram escritos:
+          <span class="font-semibold text-[#E8F0FE]">{{ store.segmentosNovos.join(', ') }}</span>.
+          Eles aparecem normalmente no dashboard.
+        </p>
+      </section>
+
+      <!-- Linhas que o sistema ajustou. Todas são enviadas: o aviso serve para
+           a pessoa saber o que olhar na planilha depois, não para barrar nada. -->
+      <section
+        v-if="store.ajustadas.length"
         class="mt-4 rounded-xl border border-amber-400/30 bg-amber-500/10 p-6 sm:p-8"
       >
-        <h3 class="text-sm font-semibold text-amber-300">Segmento não reconhecido</h3>
+        <h3 class="text-sm font-semibold text-amber-300">
+          {{ store.ajustadas.length }}
+          {{ store.ajustadas.length === 1 ? 'linha foi ajustada' : 'linhas foram ajustadas' }}
+        </h3>
         <p class="mt-2 text-sm leading-6 text-amber-200/80">
-          O backend aceita apenas Indústria, Comércio, Serviços, Saúde, Educação e Tecnologia, e recusa a planilha
-          inteira se encontrar outro valor. Corrija na planilha antes de enviar:
-          <span class="font-semibold text-amber-100">{{ store.segmentosDesconhecidos.join(', ') }}</span>
+          Todas serão enviadas. O que não deu para aproveitar ficou vazio, e o campo pode ser
+          preenchido depois sem refazer o upload.
         </p>
+        <ul class="mt-3 space-y-1.5 text-sm text-amber-200/90">
+          <li v-for="item in store.ajustadas" :key="item.linha" class="flex gap-2">
+            <span class="font-mono text-xs text-amber-300/80">linha {{ item.linha }}</span>
+            <span class="font-semibold text-amber-100">{{ item.codigo }}</span>
+            <span>— {{ item.avisos.join(' · ') }}</span>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Linhas sem registro possível: sem código, ou código repetido. -->
+      <section
+        v-if="store.descartadas.length"
+        class="mt-4 rounded-xl border border-amber-400/30 bg-amber-500/10 p-6 sm:p-8"
+      >
+        <h3 class="text-sm font-semibold text-amber-300">
+          {{ store.descartadas.length }}
+          {{ store.descartadas.length === 1 ? 'linha não será enviada' : 'linhas não serão enviadas' }}
+        </h3>
+        <p class="mt-2 text-sm leading-6 text-amber-200/80">
+          O restante ({{ store.totalAceitas }}
+          {{ store.totalAceitas === 1 ? 'linha' : 'linhas' }}) é enviado normalmente.
+        </p>
+        <ul class="mt-3 space-y-1.5 text-sm text-amber-200/90">
+          <li v-for="item in store.descartadas" :key="item.linha" class="flex gap-2">
+            <span class="font-mono text-xs text-amber-300/80">linha {{ item.linha }}</span>
+            <span v-if="item.codigo" class="font-semibold text-amber-100">{{ item.codigo }}</span>
+            <span>— {{ item.motivo }}</span>
+          </li>
+        </ul>
       </section>
 
       <!-- Resultado do envio: o LoteDTO que o backend devolve -->

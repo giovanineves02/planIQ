@@ -1,22 +1,32 @@
 package com.example.Backend.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Positive;
 
 import java.time.LocalDate;
 
 /**
  * Uma linha da aba upload_clientes, do jeito que o Pinia envia para
- * POST /api/clientes/validar.
+ * POST /api/clientes/validar e POST /api/upload.
  *
- * Aqui ficam so as regras simples e declarativas (campo obrigatorio, formato,
- * numero positivo, data valida). O que depende de comparar linhas ou de mexer
- * no conteudo — codigo repetido, padronizacao — fica no ClienteValidacaoService.
+ * Por que quase nao ha validacao aqui
+ * -----------------------------------
+ * Antes este record exigia consultor, segmento, nivel em [ABC], faturamento
+ * positivo e data preenchida. O problema e que o @Valid do Spring recusa a
+ * LISTA INTEIRA na primeira violacao: uma celula vazia na linha 31 devolvia
+ * 400 e derrubava as outras 39 linhas boas.
  *
- * O Pinia ja confere tudo isso na tela; repetimos aqui porque a API tambem
- * recebe pedidos que nao passaram pela tela (Thunder Client, Postman, outro sistema).
+ * Isso contraria a proposta do PlanIQ. A planilha preenchida a mao, com erro de
+ * digitacao e celula faltando, e o caso de uso do sistema - nao a excecao a ser
+ * recusada. Quem trata esses casos e o analytics-python/limpeza.py, que converte
+ * o que da, deixa vazio o que nao da e devolve um relatorio de qualidade. Para
+ * o Python ver a linha, ela precisa passar por aqui primeiro.
+ *
+ * Sobra so o que torna o registro impossivel de gravar:
+ *   - codigo do cliente: e a chave que identifica o cliente no lote;
+ *   - nome: a coluna nome e NOT NULL no banco (ver model/Cliente).
+ *
+ * O resto chega vazio ou nulo e segue para o ETL, que registra o ajuste.
  */
 public record ClienteDTO(
 
@@ -26,33 +36,31 @@ public record ClienteDTO(
         @NotBlank(message = "O nome do cliente e obrigatorio")
         String nomeCliente,             // coluna nome_cliente
 
-        @NotBlank(message = "O consultor e obrigatorio")
-        String consultor,               // coluna consultor
+        String consultor,               // coluna consultor (opcional)
 
-        @NotBlank(message = "O segmento e obrigatorio")
-        String segmento,                // coluna segmento (padronizado no service)
+        // Texto livre: a lista de SEGMENTOS do service so unifica sinonimos
+        // ("IND." e "Industria" viram "Indústria"); segmento novo e aceito.
+        String segmento,                // coluna segmento
 
-        // Categoria fechada: so a letra, maiuscula.
-        @NotBlank(message = "O nivel do cliente e obrigatorio")
-        @Pattern(regexp = "[ABC]", message = "O nivel deve ser A, B ou C")
+        // A, B ou C - ou vazio, para o cliente nao classificado. O "D" que
+        // aparece na amostra do projeto entra como vazio, sem derrubar a linha.
+        @Pattern(regexp = "^$|[ABCabc]", message = "O nivel deve ser A, B ou C")
         String nivelCliente,            // coluna nivel_cliente
 
-        // @NotNull porque @Positive sozinho deixa passar null.
-        @NotNull(message = "O faturamento anual e obrigatorio")
-        @Positive(message = "O faturamento deve ser maior que zero")
+        // Pode vir nulo (celula vazia ou texto que nao e numero). Negativo e
+        // zerado no service: faturamento negativo nao entra numa analise de
+        // retorno, mas tambem nao e motivo para perder o cliente.
         Double faturamentoAnual,        // coluna faturamento_anual
 
-        @NotBlank(message = "Informe os servicos contratados")
         String servicosContratados,     // coluna servicos_contratados ("A;B;C")
 
-        // Chega como "2025-01-15". Data impossivel (2025-02-30) nem vira
-        // LocalDate: falha antes, na leitura do JSON (ver GlobalExceptionHandler).
-        @NotNull(message = "A data de contratacao e obrigatoria")
+        // Pode vir nula. Data impossivel ("31/02/2026", que existe na amostra)
+        // o front ja converte para null, porque nem viraria LocalDate: falharia
+        // na leitura do JSON, antes de chegar aqui (ver GlobalExceptionHandler).
         LocalDate dataContratacao,      // coluna data_contratacao
 
         String cidade,                  // opcional
 
-        // Opcional, mas se vier preenchida precisa ter exatamente 2 letras.
-        @Pattern(regexp = "^$|^[A-Za-z]{2}$", message = "A UF deve possuir duas letras")
+        // Opcional. UF torta vira vazio no service, em vez de recusar a linha.
         String uf) {
 }
