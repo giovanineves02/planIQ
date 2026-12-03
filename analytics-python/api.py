@@ -41,7 +41,37 @@ def pegar_conexao():
 
 @app.get("/saude")                                  # GET /saude: confere se a API está ligada
 def saude():
+    # Atenção: isto NÃO testa o banco - responde ok com o Postgres fora do ar.
+    # É o healthCheckPath do Render, e ele precisa de uma resposta rápida.
+    # Para conferir o banco use /saude/banco.
     return {"status": "ok"}
+
+
+@app.get("/saude/banco")                            # GET /saude/banco: testa a conexão
+def saude_do_banco(x_etl_key: str | None = Header(default=None)):
+    """Diz se o ETL consegue falar com o Postgres, sem precisar subir planilha.
+
+    Existe porque /saude responde ok mesmo com o banco inacessível: o upload era
+    o único jeito de descobrir que a conexão falhava, e cada tentativa custava um
+    lote em ERRO. Pede a mesma X-ETL-Key do /etl para não publicar detalhe de
+    infraestrutura (host, usuário) para quem passar na URL.
+    """
+    chave = os.getenv("ETL_API_KEY", "").strip()
+    if chave != "" and x_etl_key != chave:
+        raise HTTPException(status_code=401, detail="Chave do ETL inválida.")
+
+    from sqlalchemy import text                      # só aqui: o resto do arquivo não usa SQL
+
+    try:
+        with pegar_conexao().connect() as conn:
+            versao = conn.execute(text("SELECT version()")).scalar()
+            lotes = conn.execute(text("SELECT COUNT(*) FROM upload_lote")).scalar()
+        return {"status": "ok", "postgres": str(versao)[0:60], "lotes": lotes}
+    except Exception as erro:
+        traceback.print_exc()
+        # Devolve 200 com status "erro": o objetivo é LER a mensagem, e um 500
+        # faria o curl do Nicolas mostrar só o código, sem o motivo.
+        return {"status": "erro", "detalhe": str(erro).splitlines()[0][0:300]}
 
 
 @app.post("/etl")                                   # POST /etl: processa o lote e grava no banco

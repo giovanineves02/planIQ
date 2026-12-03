@@ -28,6 +28,23 @@ def _endereco_ipv4(host: str):
     return enderecos[0][4][0] if enderecos else None
 
 
+def _endpoint_do_neon(host: str):
+    """Tira o ID do endpoint do host do Neon, ou None se não parecer Neon.
+
+    "ep-cool-darkness-12345678.us-east-1.aws.neon.tech" -> "ep-cool-darkness-12345678"
+    O host "-pooler" aponta para o MESMO endpoint, então o sufixo sai fora.
+    """
+    primeira = host.split(".")[0]                              # só o começo do host
+
+    if not primeira.startswith("ep-"):                         # não é host do Neon
+        return None
+
+    if primeira.endswith("-pooler"):
+        primeira = primeira[:-len("-pooler")]                  # tira o sufixo
+
+    return primeira
+
+
 def database_url() -> URL:                                     # função: devolve o endereço de conexão com o banco
     """Monta o endereço do banco com as variáveis DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD e DB_SSLMODE.
 
@@ -37,12 +54,24 @@ def database_url() -> URL:                                     # função: devol
     parametros = {"sslmode": (os.getenv("DB_SSLMODE") or "prefer")}  # sslmode=require: conexão criptografada (o Neon exige)
 
     # Força o IPv4 quando ele existe (ver _endereco_ipv4). "hostaddr" diz em
-    # qual IP conectar, mas "host" continua valendo para o TLS - o Neon usa o
-    # nome do host para saber de qual projeto é a conexão (SNI), então trocar o
-    # host pelo IP faria o banco recusar o acesso.
+    # qual IP conectar; "host" continua valendo para conferir o certificado.
     ipv4 = _endereco_ipv4(host)
     if ipv4:
         parametros["hostaddr"] = ipv4
+
+        # E aqui está a parte que não é óbvia: com "hostaddr" preenchido, o
+        # libpq passa a montar o SNI a partir do IP, e a RFC 6066 proíbe IP no
+        # SNI - resultado, ele não manda SNI nenhum. O Neon usa justamente o
+        # SNI para saber de qual projeto é a conexão, e sem essa informação ele
+        # recusa dizendo "password authentication failed for user ...", como se
+        # a senha estivesse errada. O erro engana: a senha está certa.
+        #
+        # "options=endpoint=<id>" é a saída documentada pelo Neon para cliente
+        # sem SNI: diz o endpoint pelo próprio protocolo do Postgres. O Java não
+        # precisa disso porque o pgjdbc não usa hostaddr e manda o SNI pelo nome.
+        endpoint = _endpoint_do_neon(host)
+        if endpoint:
+            parametros["options"] = "endpoint=" + endpoint
 
     return URL.create(                                         # monta o endereço do PostgreSQL
         "postgresql+psycopg",                                  # driver: psycopg (conversa com o PostgreSQL)
