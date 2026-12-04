@@ -48,16 +48,22 @@ def saude():
 
 
 @app.get("/saude/banco")                            # GET /saude/banco: testa a conexão
-def saude_do_banco(x_etl_key: str | None = Header(default=None)):
+def saude_do_banco(x_etl_key: str | None = Header(default=None),
+                   chave: str | None = None):
     """Diz se o ETL consegue falar com o Postgres, sem precisar subir planilha.
 
     Existe porque /saude responde ok mesmo com o banco inacessível: o upload era
     o único jeito de descobrir que a conexão falhava, e cada tentativa custava um
-    lote em ERRO. Pede a mesma X-ETL-Key do /etl para não publicar detalhe de
+    lote em ERRO. Pede a mesma chave do /etl para não publicar detalhe de
     infraestrutura (host, usuário) para quem passar na URL.
+
+    A chave vale no header X-ETL-Key ou na própria URL (?chave=...), porque o
+    navegador não manda header: abrir o link é mais prático que montar um curl.
+    Pela URL ela fica no histórico do navegador e no log do Render - serve para
+    conferir a conexão, não para virar o jeito normal de chamar a API.
     """
-    chave = os.getenv("ETL_API_KEY", "").strip()
-    if chave != "" and x_etl_key != chave:
+    esperada = os.getenv("ETL_API_KEY", "").strip()
+    if esperada != "" and x_etl_key != esperada and chave != esperada:
         raise HTTPException(status_code=401, detail="Chave do ETL inválida.")
 
     from sqlalchemy import text                      # só aqui: o resto do arquivo não usa SQL
@@ -71,7 +77,43 @@ def saude_do_banco(x_etl_key: str | None = Header(default=None)):
         traceback.print_exc()
         # Devolve 200 com status "erro": o objetivo é LER a mensagem, e um 500
         # faria o curl do Nicolas mostrar só o código, sem o motivo.
-        return {"status": "erro", "detalhe": str(erro).splitlines()[0][0:300]}
+        return {"status": "erro",
+                "detalhe": str(erro).splitlines()[0][0:300],
+                "configuracao": _conferencia_das_variaveis()}
+
+
+def _conferencia_das_variaveis():
+    """Descreve as DB_* SEM revelar a senha, p/ comparar os dois serviços.
+
+    Quando o Neon responde "password authentication failed", o erro não diz se a
+    senha está errada, truncada ou com espaço sobrando. Como cada serviço do
+    Render recebe os segredos à mão (no render.yaml todo segredo é sync: false),
+    o planiq-api e o planiq-etl podem ter valores diferentes - e aí o Java
+    conecta e só o ETL falha, que é exatamente o sintoma.
+
+    Em vez da senha vão o tamanho dela e um resumo curto (sha256 cortado): dá
+    para comparar com a senha do painel do Neon sem que ela apareça na resposta.
+    """
+    import hashlib
+
+    senha = os.getenv("DB_PASSWORD") or ""
+    usuario = os.getenv("DB_USER") or ""
+
+    resumo = hashlib.sha256(senha.encode()).hexdigest()[0:8] if senha else "(vazia)"
+
+    return {
+        "DB_HOST": os.getenv("DB_HOST") or "(vazio)",
+        "DB_NAME": os.getenv("DB_NAME") or "(vazio)",
+        "DB_USER": usuario,
+        "DB_SSLMODE": os.getenv("DB_SSLMODE") or "(vazio)",
+        "senha_tamanho": len(senha),
+        "senha_resumo": resumo,
+        # Os dois erros mais comuns ao colar no painel: espaço invisível nas
+        # bordas e colar a connection string inteira no lugar da senha.
+        "senha_tem_espaco_nas_bordas": senha != senha.strip(),
+        "senha_parece_url": senha.startswith("postgres"),
+        "usuario_tem_espaco_nas_bordas": usuario != usuario.strip(),
+    }
 
 
 @app.post("/etl")                                   # POST /etl: processa o lote e grava no banco
